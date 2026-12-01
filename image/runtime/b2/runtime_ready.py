@@ -1,0 +1,117 @@
+"""Instance-local fresh log and Proton process readiness, without host permits."""
+import os
+from pathlib import Path
+import stat
+import re
+import tempfile
+from . import config
+from .game_probe import FreshGameLog, find_game, remaining_processes
+
+class RuntimePreparationError(RuntimeError):pass
+
+def need(ok,code):
+    if not ok:raise RuntimePreparationError(code)
+
+def safe_child(volume,path):
+    try:
+        need(path.is_relative_to(volume) and path!=volume,"VOLUME_SUBPATH")
+        return config.safe_dir(volume,str(path.relative_to(volume)))
+    except (ValueError,config.ConfigError):raise RuntimePreparationError("VOLUME_SUBPATH") from None
+
+def prepare_log(volume,directory):
+    # Preserve a previous generation, without tailing or unlinking its content.
+    try:
+        directory=safe_child(volume,directory)
+        directory.mkdir(parents=True,exist_ok=True,mode=0o750)
+        need(safe_child(volume,directory)==directory,"LOG_PATH")
+        path=directory/"enshrouded_server.log"
+        if not os.path.lexists(path):return path
+        st=path.lstat()
+        need(stat.S_ISREG(st.st_mode) and st.st_nlink==1,"LOG_FILE")
+        history=safe_child(volume,directory/".b2-history")
+        history.mkdir(mode=0o750,exist_ok=True)
+        need(safe_child(volume,history)==history,"LOG_HISTORY_PATH")
+        generation=Path(tempfile.mkdtemp(prefix="generation-",dir=history))
+        os.rename(path,generation/path.name)
+        config.sync_dir(generation);config.sync_dir(history);config.sync_dir(directory)
+        return path
+    except OSError:raise RuntimePreparationError("LOG_PREPARATION_FAILED") from None
+
+def prepare_prefix(volume):
+    prefix=safe_child(volume,volume/".steam/compatdata/2278520")
+    try:
+        prefix.mkdir(mode=0o750,parents=True,exist_ok=True)
+        need(safe_child(volume,prefix)==prefix,"PREFIX_PATH")
+    except OSError:raise RuntimePreparationError("PREFIX_PREPARATION_FAILED") from None
+
+# The successful game session transition, not a token inside an error message.
+ONLINE=re.compile(rb"\[Session\] 'HostOnline' \(up\)!")
+
+class Readiness:
+    """Use only the current log generation and one live signal-capable identity.
+
+    Once the safe point was observed, an ordinary log rotation must not make a
+    stop signal unsafe. Revalidate the same runner/game identity at signal time.
+    """
+    def __init__(self,log,emit,proc=Path("/proc"),*,secrets=()):
+        self.emit=emit;self.proc=proc
+        self.secrets=tuple(sorted({v for v in secrets if isinstance(v,str) and v},key=len,reverse=True))
+        self.reader=FreshGameLog(log,marker=ONLINE,on_line=self.forward)
+        self.identity=None;self.failed=False;self.candidate_reported=False
+        self.residual_reported=False
+        self.log_follow_reported=False
+    def forward(self,line,prefix="[GAME] "):
+        def printable(value):return "".join(c for c in value if c=="\t" or c.isprintable())
+        value=printable(line.decode("utf-8",errors="replace"))
+        if "password" in value.casefold():value="[password-related log omitted]"
+        else:
+            for secret in self.secrets:
+                secret=printable(secret)
+                if secret:value=value.replace(secret,"[redacted]")
+        # Do not let user-controlled game text masquerade as the supervisor status.
+        value=value.replace("B2_READY: HostOnline","[status text omitted]")
+        self.emit(prefix+value)
+    def forward_diagnostic(self,line):
+        self.forward(line,prefix="[PROTON] ")
+    def poll_log(self):
+        self.reader.poll()
+        if self.identity is not None and self.reader.invalid and not self.log_follow_reported:
+            self.log_follow_reported=True
+            self.emit("B2_LOG_FOLLOW_FAILED: inspect the game log in the file manager")
+    def close(self):self.reader.close()
+    def probe(self,runner_pid):
+        if self.failed:return False
+        if self.identity is not None:return self.signal_guard(runner_pid)
+        try:
+            candidate=self.reader.poll()
+            if self.reader.invalid:
+                self.failed=True;self.emit("B2_LOG_GENERATION_INVALID");return False
+            if candidate is None:return False
+            if not self.candidate_reported:
+                self.emit(f"B2_HOSTONLINE_CANDIDATE line={candidate.line_number} sha256={candidate.sha256}")
+                self.candidate_reported=True
+            p=find_game(self.proc,runner_pid)
+            if p is None:return False
+            self.identity=(p.pid,p.pgid,p.sid,p.start_ticks)
+            self.reader.follow_rotation=True
+            self.emit(f"B2_GAME_IDENTITY pid={p.pid} pgid={p.pgid} sid={p.sid} start={p.start_ticks} SIGINT_CAUGHT=1")
+            return True
+        except (OSError,ValueError,IndexError):
+            self.failed=True;self.emit("B2_GAME_EVIDENCE_UNKNOWN");return False
+    def signal_guard(self,runner_pid):
+        if self.failed or self.identity is None:return False
+        try:
+            p=find_game(self.proc,runner_pid)
+            if p is None:return False
+            if (p.pid,p.pgid,p.sid,p.start_ticks)!=self.identity:
+                self.failed=True;self.emit("B2_GAME_IDENTITY_DRIFT");return False
+            return True
+        except (OSError,ValueError,IndexError):
+            self.failed=True;self.emit("B2_GAME_EVIDENCE_UNKNOWN");return False
+    def residual(self):
+        try:
+            left=remaining_processes(self.proc,os.getpid())
+            if left and not self.residual_reported:
+                self.emit("B2_RESIDUAL_PROCESSES count="+str(len(left)));self.residual_reported=True
+            return bool(left)
+        except (OSError,ValueError,IndexError):return None

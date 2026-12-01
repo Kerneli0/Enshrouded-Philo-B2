@@ -1,0 +1,128 @@
+{
+  "libc-bin": {
+    "architecture": "amd64",
+    "bytes": 638876,
+    "local_filename": "libc-bin_2.41-12+deb13u5_amd64.deb",
+    "old_version": "2.41-12+deb13u4",
+    "repository_filename": "pool/main/g/glibc/libc-bin_2.41-12+deb13u5_amd64.deb",
+    "sha256": "f30ee7381a9c6a3936165259bcd58e65f4b288e351606d200c8435724c5876dd",
+    "version": "2.41-12+deb13u5"
+  },
+  "libc-l10n": {
+    "architecture": "all",
+    "bytes": 741624,
+    "local_filename": "libc-l10n_2.41-12+deb13u5_all.deb",
+    "old_version": "2.41-12+deb13u4",
+    "repository_filename": "pool/main/g/glibc/libc-l10n_2.41-12+deb13u5_all.deb",
+    "sha256": "2973fcad6e05fcc7e96076ecc327fada86c3a1483087d635284cf39f0f4b754a",
+    "version": "2.41-12+deb13u5"
+  },
+  "libc6": {
+    "architecture": "amd64",
+    "bytes": 2850108,
+    "local_filename": "libc6_2.41-12+deb13u5_amd64.deb",
+    "old_version": "2.41-12+deb13u4",
+    "repository_filename": "pool/main/g/glibc/libc6_2.41-12+deb13u5_amd64.deb",
+    "sha256": "b59b0625cd1a791375d40dab23a4d5d3d0641e3d0a773501becdc3725b7f99cf",
+    "version": "2.41-12+deb13u5"
+  },
+  "libc6-i386": {
+    "architecture": "amd64",
+    "bytes": 2539008,
+    "local_filename": "libc6-i386_2.41-12+deb13u5_amd64.deb",
+    "old_version": "2.41-12+deb13u4",
+    "repository_filename": "pool/main/g/glibc/libc6-i386_2.41-12+deb13u5_amd64.deb",
+    "sha256": "1e59f89ce33149849ffffc53c38ca54ffa7a15e48cd0394eb3f4ba02fe553ca4",
+    "version": "2.41-12+deb13u5"
+  },
+  "libfreetype6": {
+    "architecture": "amd64",
+    "bytes": 452256,
+    "local_filename": "libfreetype6_2.13.3+dfsg-1+deb13u2_amd64.deb",
+    "old_version": "2.13.3+dfsg-1+deb13u1",
+    "repository_filename": "pool/main/f/freetype/libfreetype6_2.13.3+dfsg-1+deb13u2_amd64.deb",
+    "sha256": "b57a449c874f2cc126a48149daa27b8d1a8935fbf1609ccfe28ca1610d00ee29",
+    "version": "2.13.3+dfsg-1+deb13u2"
+  },
+  "libgssapi-krb5-2": {
+    "architecture": "amd64",
+    "bytes": 139256,
+    "local_filename": "libgssapi-krb5-2_1.21.3-5+deb13u2_amd64.deb",
+    "old_version": "1.21.3-5+deb13u1",
+    "repository_filename": "pool/updates/main/k/krb5/libgssapi-krb5-2_1.21.3-5+deb13u2_amd64.deb",
+    "sha256": "92e4d11b61d702ae5bcb4293c9af69625ea1cd62aac0d87db9b0344217d749be",
+    "version": "1.21.3-5+deb13u2"
+  },
+  "libk5crypto3": {
+    "architecture": "amd64",
+    "bytes": 82028,
+    "local_filename": "libk5crypto3_1.21.3-5+deb13u2_amd64.deb",
+    "old_version": "1.21.3-5+deb13u1",
+    "repository_filename": "pool/updates/main/k/krb5/libk5crypto3_1.21.3-5+deb13u2_amd64.deb",
+    "sha256": "782e113c8186a413b422ff2bf989874f9a5496002fd6f0ca05bd136eaca4b8b3",
+    "version": "1.21.3-5+deb13u2"
+  },
+  "libkrb5-3": {
+    "architecture": "amd64",
+    "bytes": 328056,
+    "local_filename": "libkrb5-3_1.21.3-5+deb13u2_amd64.deb",
+    "old_version": "1.21.3-5+deb13u1",
+    "repository_filename": "pool/updates/main/k/krb5/libkrb5-3_1.21.3-5+deb13u2_amd64.deb",
+    "sha256": "cf58784dc2160fbab7968edbfa8a789c7149b5c81ae2e8300286f98763c4d92d",
+    "version": "1.21.3-5+deb13u2"
+  },
+  "libkrb5support0": {
+    "architecture": "amd64",
+    "bytes": 33960,
+    "local_filename": "libkrb5support0_1.21.3-5+deb13u2_amd64.deb",
+    "old_version": "1.21.3-5+deb13u1",
+    "repository_filename": "pool/updates/main/k/krb5/libkrb5support0_1.21.3-5+deb13u2_amd64.deb",
+    "sha256": "b4e2515f3d5ebda994498cee895d7ba3942ac9182570087acbd1638df2b8acf4",
+    "version": "1.21.3-5+deb13u2"
+  },
+  "libnghttp2-14": {
+    "architecture": "amd64",
+    "bytes": 75412,
+    "local_filename": "libnghttp2-14_1.64.0-1.1+deb13u2_amd64.deb",
+    "old_version": "1.64.0-1.1+deb13u1",
+    "repository_filename": "pool/main/n/nghttp2/libnghttp2-14_1.64.0-1.1+deb13u2_amd64.deb",
+    "sha256": "a5c10b427f9dc625754a9f323b07f2a76932a10161888e6e040c8f9448c13f05",
+    "version": "1.64.0-1.1+deb13u2"
+  },
+  "libzstd1": {
+    "architecture": "amd64",
+    "bytes": 304140,
+    "local_filename": "libzstd1_1.5.7+dfsg-1+deb13u1_amd64.deb",
+    "old_version": "1.5.7+dfsg-1",
+    "repository_filename": "pool/updates/main/libz/libzstd/libzstd1_1.5.7+dfsg-1+deb13u1_amd64.deb",
+    "sha256": "23a6f8a774d5dceda5f759b4ecdcdd652dfbefbf8271912e6a7ab0ee3250dc75",
+    "version": "1.5.7+dfsg-1+deb13u1"
+  },
+  "locales": {
+    "architecture": "all",
+    "bytes": 3929736,
+    "local_filename": "locales_2.41-12+deb13u5_all.deb",
+    "old_version": "2.41-12+deb13u4",
+    "repository_filename": "pool/main/g/glibc/locales_2.41-12+deb13u5_all.deb",
+    "sha256": "b80a4fa51108cf50410d28341bad4c95f43b776103a1f154317b610a4523a3c8",
+    "version": "2.41-12+deb13u5"
+  },
+  "login.defs": {
+    "architecture": "all",
+    "bytes": 186196,
+    "local_filename": "login.defs_1%3a4.17.4-2+deb13u1_all.deb",
+    "old_version": "1:4.17.4-2",
+    "repository_filename": "pool/updates/main/s/shadow/login.defs_4.17.4-2+deb13u1_all.deb",
+    "sha256": "5573474d7bdfab60b27abdb6cbd5c5d4bf898e86d17fd8956eed6a4ebf1a4246",
+    "version": "1:4.17.4-2+deb13u1"
+  },
+  "passwd": {
+    "architecture": "amd64",
+    "bytes": 1228272,
+    "local_filename": "passwd_1%3a4.17.4-2+deb13u1_amd64.deb",
+    "old_version": "1:4.17.4-2",
+    "repository_filename": "pool/updates/main/s/shadow/passwd_4.17.4-2+deb13u1_amd64.deb",
+    "sha256": "e7f364ab275542ba9cfdf0c6bec9276fbac3ef6fe27d3a65674bd29ba3d32096",
+    "version": "1:4.17.4-2+deb13u1"
+  }
+}

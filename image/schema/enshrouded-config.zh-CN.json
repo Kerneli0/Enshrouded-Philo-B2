@@ -1,0 +1,598 @@
+{
+  "buildid": 26430253,
+  "top": {
+    "bannedAccounts": "array",
+    "enableTextChat": "boolean",
+    "enableVoiceChat": "boolean",
+    "gameSettings": "object",
+    "gameSettingsPreset": "string",
+    "ip": "string",
+    "logDirectory": "string",
+    "name": "string",
+    "queryPort": "integer",
+    "saveDirectory": "string",
+    "slotCount": "integer",
+    "tags": "array",
+    "userGroups": "array",
+    "voiceChatMode": "string"
+  },
+  "userGroups": {
+    "name": "string",
+    "password": "string",
+    "reservedSlots": "integer",
+    "canKickBan": "boolean",
+    "canAccessInventories": "boolean",
+    "canEditWorld": "boolean",
+    "canEditBase": "boolean",
+    "canExtendBase": "boolean"
+  },
+  "gameSettings": {
+    "playerHealthFactor": {
+      "zh": "最大生命",
+      "kind": "percent",
+      "behavior_verified": false,
+      "candidate": [
+        25,
+        400
+      ],
+      "variable": "PLAYER_HP",
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数百分比"
+    },
+    "playerManaFactor": {
+      "zh": "最大法力",
+      "kind": "percent",
+      "behavior_verified": false,
+      "candidate": [
+        25,
+        400
+      ],
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数百分比"
+    },
+    "playerStaminaFactor": {
+      "zh": "最大耐力",
+      "kind": "percent",
+      "behavior_verified": false,
+      "candidate": [
+        25,
+        400
+      ],
+      "variable": "PLAYER_STAMINA",
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数百分比"
+    },
+    "playerBodyHeatFactor": {
+      "zh": "抗寒体温容量",
+      "kind": "percent_enum",
+      "behavior_verified": false,
+      "candidate": [
+        50,
+        100,
+        150,
+        200
+      ],
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数百分比（离散）"
+    },
+    "playerDivingTimeFactor": {
+      "zh": "潜水氧气",
+      "kind": "percent",
+      "behavior_verified": false,
+      "candidate": [
+        50,
+        200
+      ],
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数百分比"
+    },
+    "enableDurability": {
+      "zh": "装备耐久",
+      "kind": "bool",
+      "behavior_verified": false,
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "0/1→布尔"
+    },
+    "enableStarvingDebuff": {
+      "zh": "饥饿惩罚",
+      "kind": "bool",
+      "behavior_verified": false,
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "0/1→布尔"
+    },
+    "foodBuffDurationFactor": {
+      "zh": "食物增益",
+      "kind": "percent",
+      "behavior_verified": false,
+      "candidate": [
+        50,
+        200
+      ],
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数百分比"
+    },
+    "fromHungerToStarving": {
+      "zh": "饥饿至挨饿",
+      "kind": "minutes",
+      "behavior_verified": false,
+      "candidate": [
+        5,
+        20
+      ],
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "分钟→纳秒"
+    },
+    "shroudTimeFactor": {
+      "zh": "瘴气停留",
+      "kind": "percent",
+      "behavior_verified": false,
+      "candidate": [
+        50,
+        200
+      ],
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数百分比"
+    },
+    "tombstoneMode": {
+      "zh": "死亡掉落",
+      "kind": "enum",
+      "behavior_verified": false,
+      "candidate": [
+        "AddBackpackMaterials",
+        "Everything",
+        "NoTombstone"
+      ],
+      "variable": "TOMBSTONE_MODE",
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "英文枚举"
+    },
+    "enableGliderTurbulences": {
+      "zh": "滑翔气流",
+      "kind": "bool",
+      "behavior_verified": false,
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "0/1→布尔"
+    },
+    "weatherFrequency": {
+      "zh": "天气频率",
+      "kind": "enum",
+      "behavior_verified": false,
+      "candidate": [
+        "Disabled",
+        "Rare",
+        "Normal",
+        "Often"
+      ],
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "英文枚举"
+    },
+    "fishingDifficulty": {
+      "zh": "钓鱼难度",
+      "kind": "enum",
+      "behavior_verified": false,
+      "candidate": [
+        "VeryEasy",
+        "Easy",
+        "Normal",
+        "Hard",
+        "VeryHard"
+      ],
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "英文枚举"
+    },
+    "miningDamageFactor": {
+      "zh": "采矿效率",
+      "kind": "percent",
+      "behavior_verified": false,
+      "candidate": [
+        50,
+        200
+      ],
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数百分比"
+    },
+    "plantGrowthSpeedFactor": {
+      "zh": "植物生长",
+      "kind": "percent",
+      "behavior_verified": false,
+      "candidate": [
+        25,
+        200
+      ],
+      "variable": "GROWTH_RATE",
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数百分比"
+    },
+    "resourceDropStackAmountFactor": {
+      "zh": "资源掉落",
+      "kind": "percent",
+      "behavior_verified": false,
+      "candidate": [
+        25,
+        200
+      ],
+      "variable": "RESOURCE_RATE",
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数百分比"
+    },
+    "factoryProductionSpeedFactor": {
+      "zh": "工坊生产",
+      "kind": "percent",
+      "behavior_verified": false,
+      "candidate": [
+        25,
+        200
+      ],
+      "variable": "CRAFT_RATE",
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数百分比"
+    },
+    "perkUpgradeRecyclingFactor": {
+      "zh": "强化回收",
+      "kind": "percent",
+      "behavior_verified": false,
+      "candidate": [
+        0,
+        100
+      ],
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数百分比"
+    },
+    "perkCostFactor": {
+      "zh": "强化成本",
+      "kind": "percent",
+      "behavior_verified": false,
+      "candidate": [
+        25,
+        200
+      ],
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数百分比"
+    },
+    "experienceCombatFactor": {
+      "zh": "战斗经验",
+      "kind": "percent",
+      "behavior_verified": false,
+      "candidate": [
+        25,
+        200
+      ],
+      "variable": "COMBAT_XP",
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数百分比"
+    },
+    "experienceMiningFactor": {
+      "zh": "采矿经验",
+      "kind": "percent",
+      "behavior_verified": false,
+      "candidate": [
+        0,
+        200
+      ],
+      "variable": "MINING_XP",
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数百分比"
+    },
+    "experienceExplorationQuestsFactor": {
+      "zh": "任务探索经验",
+      "kind": "percent",
+      "behavior_verified": false,
+      "candidate": [
+        25,
+        200
+      ],
+      "variable": "QUEST_XP",
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数百分比"
+    },
+    "randomSpawnerAmount": {
+      "zh": "敌人数量",
+      "kind": "enum",
+      "behavior_verified": false,
+      "candidate": [
+        "Few",
+        "Normal",
+        "Many",
+        "Extreme"
+      ],
+      "variable": "ENEMY_AMOUNT",
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "英文枚举"
+    },
+    "aggroPoolAmount": {
+      "zh": "同时攻击敌人数量",
+      "kind": "enum",
+      "behavior_verified": false,
+      "candidate": [
+        "Few",
+        "Normal",
+        "Many",
+        "Extreme"
+      ],
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "英文枚举"
+    },
+    "enemyDamageFactor": {
+      "zh": "敌人伤害",
+      "kind": "percent",
+      "behavior_verified": false,
+      "candidate": [
+        25,
+        500
+      ],
+      "variable": "ENEMY_DAMAGE",
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数百分比"
+    },
+    "enemyHealthFactor": {
+      "zh": "敌人生命",
+      "kind": "percent",
+      "behavior_verified": false,
+      "candidate": [
+        25,
+        400
+      ],
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数百分比"
+    },
+    "enemyStaminaFactor": {
+      "zh": "敌人耐力",
+      "kind": "percent",
+      "behavior_verified": false,
+      "candidate": [
+        50,
+        200
+      ],
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数百分比"
+    },
+    "enemyPerceptionRangeFactor": {
+      "zh": "敌人感知",
+      "kind": "percent",
+      "behavior_verified": false,
+      "candidate": [
+        50,
+        200
+      ],
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数百分比"
+    },
+    "bossDamageFactor": {
+      "zh": "首领伤害",
+      "kind": "percent",
+      "behavior_verified": false,
+      "candidate": [
+        20,
+        500
+      ],
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数百分比"
+    },
+    "bossHealthFactor": {
+      "zh": "首领生命",
+      "kind": "percent",
+      "behavior_verified": false,
+      "candidate": [
+        20,
+        500
+      ],
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数百分比"
+    },
+    "threatBonus": {
+      "zh": "敌人攻击频率",
+      "kind": "percent",
+      "behavior_verified": false,
+      "candidate": [
+        25,
+        400
+      ],
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数百分比"
+    },
+    "pacifyAllEnemies": {
+      "zh": "普通敌人被动",
+      "kind": "bool",
+      "behavior_verified": false,
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "0/1→布尔"
+    },
+    "tamingStartleRepercussion": {
+      "zh": "驯服受惊",
+      "kind": "enum",
+      "behavior_verified": false,
+      "candidate": [
+        "KeepProgress",
+        "LoseSomeProgress",
+        "LoseAllProgress"
+      ],
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "英文枚举"
+    },
+    "dayTimeDuration": {
+      "zh": "白天长度",
+      "kind": "minutes",
+      "behavior_verified": false,
+      "candidate": [
+        2,
+        60
+      ],
+      "variable": "DAY_MIN",
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "分钟→纳秒"
+    },
+    "nightTimeDuration": {
+      "zh": "夜晚长度",
+      "kind": "minutes",
+      "behavior_verified": false,
+      "candidate": [
+        2,
+        60
+      ],
+      "variable": "NIGHT_MIN",
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "分钟→纳秒"
+    },
+    "curseModifier": {
+      "zh": "瘴气诅咒",
+      "kind": "enum",
+      "behavior_verified": false,
+      "candidate": [
+        "Easy",
+        "Normal",
+        "Hard"
+      ],
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "英文枚举"
+    },
+    "flameLevelFogRemoval": {
+      "zh": "火焰等级雾区清除（语义待核）",
+      "kind": "observed_integer",
+      "behavior_verified": false,
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "Custom",
+      "unit": "整数；语义待核"
+    }
+  },
+  "top_variables": {
+    "GAME_PRESET": {
+      "path": "gameSettingsPreset",
+      "zh": "游戏难度",
+      "kind": "enum",
+      "candidate": [
+        "Default",
+        "Relaxed",
+        "Hard",
+        "Survival",
+        "Custom"
+      ],
+      "behavior_verified": false,
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "panel",
+      "unit": "英文枚举"
+    },
+    "TEXT_CHAT": {
+      "path": "enableTextChat",
+      "zh": "文字聊天",
+      "kind": "bool",
+      "behavior_verified": false,
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "panel",
+      "unit": "0/1→布尔"
+    },
+    "VOICE_CHAT": {
+      "path": "enableVoiceChat",
+      "zh": "语音聊天",
+      "kind": "bool",
+      "behavior_verified": false,
+      "default": "inherit",
+      "panel_exposed": false,
+      "condition": "panel",
+      "unit": "0/1→布尔"
+    }
+  },
+  "source": "Native configuration template build 26430253; proposed units/ranges based on official 0.9 documentation; gameplay semantics not verified",
+  "top_labels": {
+    "bannedAccounts": "封禁账户",
+    "enableTextChat": "文字聊天",
+    "enableVoiceChat": "语音聊天",
+    "gameSettings": "高级自定义玩法",
+    "gameSettingsPreset": "游戏难度",
+    "ip": "绑定地址（运行约束）",
+    "logDirectory": "日志目录",
+    "name": "服务器名称",
+    "queryPort": "查询端口（来自 Wings allocation）",
+    "saveDirectory": "存档目录",
+    "slotCount": "同时在线人数",
+    "tags": "服务器标签",
+    "userGroups": "用户组和权限",
+    "voiceChatMode": "语音范围模式（有效枚举待核）"
+  },
+  "role_labels": {
+    "name": "角色名称",
+    "password": "独立角色密码（禁止显示）",
+    "reservedSlots": "保留席位",
+    "canKickBan": "踢出及封禁",
+    "canAccessInventories": "访问容器物品",
+    "canEditWorld": "修改世界",
+    "canEditBase": "编辑基地",
+    "canExtendBase": "扩展基地"
+  }
+}
