@@ -1,6 +1,6 @@
 # 构建与依赖说明
 
-本页适用于 Philo-B2 v1.1.0 A1 开发候选。正式 v1.0.2 的构建说明保存在对应发行标签。
+本页适用于 Philo-B2 v1.1.0 RC1 开发候选。正式 v1.0.2 的构建说明保存在对应发行标签。
 
 ## 构建输入
 
@@ -21,7 +21,7 @@ Linux amd64、Docker Engine、BuildKit/buildx、Bash、Python 3。Dockerfile 固
 ./build-check.sh
 ```
 
-先验证 11-9 对照镜像，再构建默认 11-16 候选。脚本构建两个目标，并检查平台、入口、用户、信号、共同构建摘要、安装包及兼容层。只有实构建和镜像冒烟均通过才会输出 `PHILO_BUILD_PASS`。开发标签为 `local/philo-b2:v1.1.0-a1`、`local/philo-b2-installer:v1.1.0-a1`，对照标签另加 `-proton11-9`。
+先验证 11-9 对照镜像，再构建默认 11-16 候选。脚本构建两个目标，并检查平台、入口、用户、信号、共同构建摘要、安装包及兼容层。只有实构建和镜像冒烟均通过才会输出 `PHILO_BUILD_PASS`。开发标签为 `local/philo-b2:v1.1.0-rc1`、`local/philo-b2-installer:v1.1.0-rc1`，对照标签另加 `-proton11-9`。
 
 ```bash
 PYTHONPATH=image:tests python3 -B -m unittest discover -s tests

@@ -18,6 +18,10 @@ RUN --network=none --mount=type=bind,from=debian-fetch,source=/debs,target=/debs
     && dbus-uuidgen --ensure=/etc/machine-id \
     && useradd -m -d /home/container -u 988 -s /bin/bash container
 
+# Explicit A2-only target. It is not an input to either shipping image.
+FROM packages AS a2-network-check
+RUN --mount=type=bind,source=base,target=/input,ro sh /input/check-build-network.sh
+
 FROM packages AS proton
 ARG B2_PROTON_VERSION=11-16
 RUN --mount=type=bind,source=base,target=/input,ro \
@@ -43,7 +47,7 @@ COPY --from=proton /opt/proton/ /opt/proton/
 COPY base/debian.lock.tsv base/proton.lock.tsv /opt/b2/dependencies/
 
 ARG B2_SOURCE_SHA
-ARG B2_VERSION=v1.1.0-a1
+ARG B2_VERSION=v1.1.0-rc1
 COPY LICENSE /opt/b2/LICENSE
 COPY licenses/ /opt/b2/licenses/
 COPY runtime/b2/config.py /opt/b2/b2/config.py

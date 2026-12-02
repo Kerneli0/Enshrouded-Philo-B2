@@ -16,6 +16,18 @@ EGG = ROOT / "Philo-B2-v1.0.2-egg.json"
 TEMPLATE = ROOT / "image/schema/native-template.sanitized.json"
 
 class PublicEgg(unittest.TestCase):
+    def test_rc1_changes_only_its_local_image_references_and_title(self):
+        baseline = json.loads(EGG.read_text())
+        candidate = json.loads((ROOT / "Philo-B2-v1.1.0-rc1-egg.json").read_text())
+        self.assertEqual(list(candidate["docker_images"].values()), ["~local/philo-b2:v1.1.0-rc1"])
+        install = candidate["scripts"]["installation"]
+        self.assertEqual(install["container"], "local/philo-b2-installer:v1.1.0-rc1")
+        self.assertEqual(len(candidate["variables"]), 27)
+        for key in ("_comment", "name", "docker_images"):
+            baseline[key] = candidate[key]
+        baseline["scripts"]["installation"]["container"] = install["container"]
+        self.assertEqual(baseline, candidate)
+
     def test_ptdl_v2_native_installer_and_core_vars(self):
         egg=json.loads(EGG.read_text())
         self.assertEqual(egg["meta"]["version"],"PTDL_v2")

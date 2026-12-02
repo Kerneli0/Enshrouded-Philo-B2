@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build both local Philo-B2 A1 candidates using the current Docker context.
+# Build both local Philo-B2 release candidate images.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 dry_run=false
@@ -12,7 +12,7 @@ while (( $# )); do
     esac
     shift
 done
-version=v1.1.0-a1
+version=v1.1.0-rc1
 if [[ $proton == 11-9 ]]; then
     version+=-proton11-9
 fi
@@ -39,10 +39,14 @@ PY
 )
 build() {
     local target="$1" tag="$2"
-    local command=(docker build --platform linux/amd64 --provenance=false --sbom=false --target "$target"
+    local command=(docker buildx build --load --platform linux/amd64 --provenance=false --sbom=false --target "$target"
         --build-arg "B2_SOURCE_SHA=$source_sha" --build-arg "B2_VERSION=$version"
         --build-arg "B2_PROTON_VERSION=$proton"
-        --tag "$tag" "$root/image")
+        --tag "$tag")
+    if [[ -n ${PHILO_BUILD_METADATA_DIR:-} ]]; then
+        command+=(--metadata-file "$PHILO_BUILD_METADATA_DIR/$target.build.json")
+    fi
+    command+=("$root/image")
     if $dry_run; then
         printf '%q ' "${command[@]}"; printf '\n'
     else
