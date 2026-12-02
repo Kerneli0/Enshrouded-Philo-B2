@@ -4,9 +4,9 @@
 
 | 组件 | 来源及版本信息 |
 |---|---|
-| OuiHeberg yolks | https://github.com/OuiHeberg/yolks；固定 amd64 镜像摘要见 Dockerfile；上游基线 commit e98d04742d6a5e69fa0f026392cd0d9c6858bc03 |
-| GE-Proton | https://github.com/GloriousEggroll/proton-ge-custom；基线 GE-Proton11-9；Proton、Wine 及所含组件使用各自许可 |
-| Debian 系统库 | https://www.debian.org/；构建补丁的具体包、版本及 SHA256 见 image/security/lock.json |
+| OuiHeberg yolks | https://github.com/OuiHeberg/yolks。v1.0.2 标签的 Dockerfile 记录固定 amd64 镜像摘要。对应上游提交 e98d04742d6a5e69fa0f026392cd0d9c6858bc03。 |
+| GE-Proton | https://github.com/GloriousEggroll/proton-ge-custom。旧基线为 GE-Proton11-9，开发候选及源码提交见 `image/base/proton.lock.tsv`。Proton、Wine 及所含组件使用各自许可。 |
+| Debian 系统库 | https://www.debian.org/。v1.1.0 开发候选以 `image/base/debian.lock.tsv` 记录实际软件包及来源。 |
 | SteamCMD | https://developer.valvesoftware.com/wiki/SteamCMD；由官方 HTTPS 地址在使用者安装时取得 |
 | 雾锁王国专用服务器 | Steam App 2278520，Windows depot 2278521；用户安装时下载，不包含实际游戏二进制和游戏素材 |
 | Pterodactyl Panel / Wings | https://pterodactyl.io/；由管理员独立部署 |
@@ -16,6 +16,10 @@
 本源码包不附带上游 OCI 层、SteamCMD、游戏内容或实际用户数据。镜像构建所下载的 Debian 包依据锁定摘要检查内容；不包含下载缓存。第三方组件的分发权利和来源与许可证必须根据实际最终镜像确认，MIT 不覆盖第三方镜像的全部层。
 
 本项目并非游戏或面板官方项目，不主张上游项目对本项目提供背书。
+
+## v1.1.0 开发候选
+
+开发候选直接使用官方 Debian。GE-Proton 版本和源码提交见 `image/base/proton.lock.tsv`，两个版本的发行归档均自带发行许可。源码许可和版权告知见 `image/licenses`。`image/base/prepare-proton.py` 保留来自旧版上游配方的 lsteamclient 兼容调整及版权告知。正式发行前按最终镜像及归档盘点对应源码。
 
 ## v1.0.2 发行镜像的对应源码
 

@@ -1,16 +1,49 @@
-# syntax=docker/dockerfile:1
-# The original validated Proton base remains pinned; both images inherit the same 14 security fixes.
-FROM ghcr.io/ouiheberg/yolks@sha256:2f0145f9549184ee224943b6bea5396b7b078bf26dafbcdaefd3c54f68f0ebcf AS security-fetch
-USER root
-COPY security/ /opt/b2-security/
-RUN /usr/bin/python3 -I -B /opt/b2-security/fetch.py
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+FROM docker.io/library/debian@sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d AS debian-base
 
-FROM ghcr.io/ouiheberg/yolks@sha256:2f0145f9549184ee224943b6bea5396b7b078bf26dafbcdaefd3c54f68f0ebcf AS common
-USER root
-# No package files persist in the final image; the exact Debian updates are applied offline.
-RUN --network=none --mount=type=bind,from=security-fetch,source=/opt/b2-security,target=/mnt,ro /usr/bin/python3 -I -B /mnt/apply.py
+FROM debian-base AS debian-fetch
+# Bootstrap HTTPS trust with the exact Debian CA package from debian.lock.tsv.
+ADD --checksum=sha256:c10585ac22c7f617a73d394eea29ba71d0356f350ae973b19043d1b017f80f54 https://snapshot.debian.org/archive/debian/20261202T120000Z/pool/main/c/ca-certificates/ca-certificates_20250419+deb13u1_all.deb /tmp/b2-ca.deb
+COPY base/debian.lock.tsv base/fetch-debian.sh /input/
+RUN dpkg-deb -x /tmp/b2-ca.deb /tmp/b2-ca \
+    && cat /tmp/b2-ca/usr/share/ca-certificates/mozilla/*.crt > /tmp/b2-ca.pem \
+    && sh /input/fetch-debian.sh /input/debian.lock.tsv /debs /tmp/b2-ca.pem
+
+FROM debian-base AS packages
+RUN --network=none --mount=type=bind,from=debian-fetch,source=/debs,target=/debs,ro \
+    --mount=type=bind,source=base,target=/input,ro \
+    sh /input/install-debian.sh /input/debian.lock.tsv /debs \
+    && printf 'en_US.UTF-8 UTF-8\n' > /etc/locale.gen \
+    && locale-gen \
+    && dbus-uuidgen --ensure=/etc/machine-id \
+    && useradd -m -d /home/container -u 988 -s /bin/bash container
+
+FROM packages AS proton
+ARG B2_PROTON_VERSION=11-16
+RUN --mount=type=bind,source=base,target=/input,ro \
+    set -eu; \
+    checksum="$(awk -F '\t' -v version="$B2_PROTON_VERSION" '$1==version {print $3}' /input/proton.lock.tsv)"; \
+    test "${#checksum}" -eq 128; \
+    release="GE-Proton$B2_PROTON_VERSION"; \
+    archive="$release-x86_64.tar.gz"; \
+    curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 \
+        "https://github.com/GloriousEggroll/proton-ge-custom/releases/download/$release/$archive" -o "/tmp/$archive"; \
+    printf '%s  %s\n' "$checksum" "/tmp/$archive" | sha512sum -c --strict -; \
+    mkdir /opt/proton; \
+    tar -xzf "/tmp/$archive" --no-same-owner --strip-components=1 -C /opt/proton; \
+    rm "/tmp/$archive"; \
+    python3 -I -B /input/prepare-proton.py /opt/proton/proton; \
+    for name in proton files/bin/wine files/bin/wineserver; do test -x "/opt/proton/$name"; done; \
+    test -s /opt/proton/LICENSE; \
+    chmod -R go-w /opt/proton
+
+FROM packages AS common
+ARG B2_PROTON_VERSION=11-16
+COPY --from=proton /opt/proton/ /opt/proton/
+COPY base/debian.lock.tsv base/proton.lock.tsv /opt/b2/dependencies/
+
 ARG B2_SOURCE_SHA
-ARG B2_VERSION=v1.0.2
+ARG B2_VERSION=v1.1.0-a1
 COPY LICENSE /opt/b2/LICENSE
 COPY licenses/ /opt/b2/licenses/
 COPY runtime/b2/config.py /opt/b2/b2/config.py
@@ -28,11 +61,14 @@ COPY schema/enshrouded-config.zh-CN.json /opt/b2/schema/enshrouded-config.zh-CN.
 COPY schema/native-template.sanitized.json /opt/b2/schema/native-template.sanitized.json
 RUN case "$B2_SOURCE_SHA" in *[!0-9a-f]*|'') exit 1;; esac; test "${#B2_SOURCE_SHA}" = 64 && printf '%s\n' "$B2_SOURCE_SHA" > /opt/b2/release-id && chown -R 0:0 /opt/b2 && chmod 0555 /opt/b2/launch-game.sh /opt/b2/install.sh && chmod -R a-w,a+rX /opt/b2
 ENV LD_PRELOAD="" LD_AUDIT="" LD_LIBRARY_PATH="" PYTHONPATH="" PYTHONHOME="" BASH_ENV="" ENV="" WINEPREFIX=""
+ENV USER=container HOME=/home/container LANG=en_US.UTF-8 GE_PROTON_VERSION=$B2_PROTON_VERSION
+ENV PROTON_PATH=/opt/proton UMU_ID=0 WINEDEBUG=-all
+ENV STEAM_COMPAT_CLIENT_INSTALL_PATH=/home/container/steamcmd STEAM_COMPAT_DATA_PATH=/home/container/.steam/compatdata/2278520
 LABEL org.opencontainers.image.revision=$B2_SOURCE_SHA org.opencontainers.image.title="Philo-B2" org.opencontainers.image.source="https://github.com/Kerneli0/Enshrouded-Philo-B2" org.opencontainers.image.version=$B2_VERSION
+STOPSIGNAL SIGINT
 FROM common AS runtime
 USER container
 WORKDIR /home/container
-STOPSIGNAL SIGINT
 ENTRYPOINT ["/usr/bin/tini", "-g", "--"]
 CMD ["/usr/bin/python3", "-I", "-B", "/opt/b2/supervisor.py"]
 

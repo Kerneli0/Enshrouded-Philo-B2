@@ -61,6 +61,20 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(u.command(self.vol,"1")[-3:],["2278520","validate","+quit"])
         for bad in ("true","1;echo",True,None):
             with self.assertRaises(u.UpdateError):u.command(self.vol,bad)
+    def test_disk_headroom_boundaries_and_unknown_capacity(self):
+        gib = 1024**3
+        required = 13*gib
+        for free in (required,required+1):
+            reading = shutil._ntuple_diskusage(20*gib,20*gib-free,free)
+            with patch.object(u.shutil,"disk_usage",return_value=reading):
+                u.require_disk_space(self.vol,required)
+        reading = shutil._ntuple_diskusage(20*gib,10*gib,10*gib)
+        with patch.object(u.shutil,"disk_usage",return_value=reading):
+            with self.assertRaisesRegex(u.UpdateError,"DISK_HEADROOM .*可用 10.00 GiB.*需 13.00 GiB.*尚缺 3.00 GiB.*面板磁盘配额未知"):
+                u.require_disk_space(self.vol,required)
+        with patch.object(u.shutil,"disk_usage",side_effect=OSError("permission")):
+            with self.assertRaisesRegex(u.UpdateError,"DISK_HEADROOM_UNKNOWN .*可用空间未知.*面板磁盘配额未知"):
+                u.require_disk_space(self.vol,required)
     def test_steam_target_includes_optional_installed_size(self):
         info=b'Connecting anonymously to Steam Public...OK\nWaiting for user info...OK\n"2278520" {"depots" {"branches" {"public" {"buildid" "26430253"}} "2278521" {"config" {"oslist" "windows"} "manifests" {"public" {"gid" "123" "size" "7516192768"}}}}}\n'
         self.assertEqual(u.parse_app_info(info),{"buildid":BUILD,"depot_manifest":"123","size_bytes":7516192768})

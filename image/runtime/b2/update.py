@@ -47,8 +47,24 @@ def need(ok,code):
     if not ok:raise UpdateError(code)
 
 def require_disk_space(path,required):
-    free=shutil.disk_usage(path).free
-    need(free>=required,f"DISK_HEADROOM available_bytes={free} required_bytes={required}")
+    try:
+        free = shutil.disk_usage(path).free
+    except OSError:
+        raise UpdateError(
+            "DISK_HEADROOM_UNKNOWN 无法读取服务端数据卷，当前可用空间未知，面板磁盘配额未知。"
+            "请让节点管理员检查数据卷所在文件系统，并在翼龙面板核对磁盘配额。"
+        ) from None
+    if free < required:
+        gib = 1024**3
+        shortfall = required - free
+        raise UpdateError(
+            f"DISK_HEADROOM available_bytes={free} required_bytes={required} "
+            f"shortfall_bytes={shortfall} "
+            f"容器可见的服务端数据卷空间可用 {free / gib:.2f} GiB，"
+            f"本次操作需 {required / gib:.2f} GiB，尚缺 {shortfall / gib:.2f} GiB。"
+            "面板磁盘配额未知。请在翼龙面板核对配额并让节点管理员检查数据卷所在文件系统。"
+            "请保留世界存档和唯一可恢复备份。"
+        )
 
 def real_dir(path):
     return path.is_absolute() and path.is_dir() and not path.is_symlink() and path.resolve()==path
