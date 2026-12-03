@@ -1,15 +1,27 @@
 #!/bin/sh
 # Check the effective egress policy from the same BuildKit worker.
 set -eu
+export LC_ALL=C
+trace=$(mktemp)
+trap 'rm -f -- "$trace"' EXIT
 
 probe_denied() {
     url=$1
     status=0
-    code=$(curl -q -sS --proto '=https' --connect-timeout 5 --max-time 10 \
-        -o /dev/null -w '%{http_code}' "$url") || status=$?
-    printf 'A2 EGRESS %s HTTP=%s CURL=%s\n' "$url" "$code" "$status"
+    started=$(date -u +%FT%TZ)
+    code=$(curl -q -sSv --proto '=https' --connect-timeout 5 --max-time 10 \
+        -o /dev/null -w '%{http_code}' "$url" 2>"$trace") || status=$?
+    finished=$(date -u +%FT%TZ)
+    destinations=$(awk '/^\* +Trying / {sub(/\.\.\.$/, "", $3); print $3}' "$trace" | paste -sd, -)
+    hello=0
+    if grep -Fq 'TLS handshake, Client hello (1)' "$trace"; then hello=1; fi
+    printf 'A2 EGRESS %s HTTP=%s CURL=%s START=%s END=%s DST=%s TLS_HELLO=%s\n' \
+        "$url" "$code" "$status" "$started" "$finished" "${destinations:--}" "$hello"
+    # Curl can time out before its TLS handshake. Require the attempt to have
+    # emitted ClientHello so an SNI denial can actually refer to this probe.
+    test "$hello" = 1 || return 1
     case "$status:$code" in
-        0:403|0:451|6:000|7:000|28:000|35:000|52:000|56:000) ;;
+        0:403|0:451|28:000|35:000|52:000|56:000) ;;
         *) printf 'Old upstream was reachable or its policy could not be verified.\n' >&2; return 1 ;;
     esac
 }

@@ -39,7 +39,7 @@ PHILO_PROTON_DIR=../proton-inputs A2_Q4_POLICY_LOG=/path/to/transparent-proxy.lo
     bash tools/a2-validate.sh ../philo-a2-evidence
 ```
 
-为测试构建器的实际出网配置 Q4 策略。屏蔽 `ghcr.io`、`github.com`、`codeload.github.com`，允许 Docker Hub、Debian 与 Debian Snapshot。Steam SDK 需要 Valve 出网。若整个 VM 屏蔽 GHCR，提前载入锁定的 v1.0.2 对照双镜像。Q4 在同一 BuildKit worker 探测原镜像和原 Git、归档地址，核对节点策略日志中本轮新增的 `UTC时间 DENY … host=域名` 记录。R3 实机的 SNI 策略日志兼容此格式。沿用基础镜像的证书信任库。
+为测试构建器的实际出网配置 Q4 策略。屏蔽 `ghcr.io`、`github.com`、`codeload.github.com`，允许 Docker Hub、Debian 与 Debian Snapshot。Steam SDK 需要 Valve 出网。若整个 VM 屏蔽 GHCR，提前载入锁定的 v1.0.2 对照双镜像。Q4 在同一 BuildKit worker 探测原镜像和原 Git、归档地址，核对节点策略日志中本轮新增的 `UTC时间 DENY dst=目标IP:443 host=域名` 记录。日志须匹配探针的 TLS ClientHello、目的地址和时间窗。R3 实机的 SNI 策略日志兼容此格式。沿用基础镜像的证书信任库。
 
 A2 使用 Trivy 0.77.0，默认下载本轮专用 DB。设置 `TRIVY_CACHE_DIR` 可以使用预取 DB，元数据须满足 `UpdatedAt ≤ 扫描开始时刻 < NextUpdate`。脚本将 DB 复制到本轮 `.trivy-cache/db/`。同轮六份漏洞报告覆盖正式基线、默认候选和裁剪候选的 runtime 与 installer，并保留同库校验信息。默认候选及裁剪候选分别生成双 SBOM 和漏洞差异。
 

@@ -231,7 +231,8 @@ def parse_app_info(raw):
     root=re.search(r'(?m)^[ \t]*"([0-9]+)"[ \t\r\n]*\{',text)
     # Nested numeric depot keys are legitimate. Start at the first numeric
     # KeyValues root, then lex to its matching brace rather than regex braces.
-    need(root is not None and root[1]==APP,"APP_INFO_ROOT")
+    need(root is not None,"APP_INFO_ROOT")
+    need(root[1]==APP,"APP_INFO_APP_ID")
     start=root.start()
     brace=root.end()-1
     token=re.compile(r'\s*(?:"(?:[^"\\\r\n]|\\.)*"|[{}])')

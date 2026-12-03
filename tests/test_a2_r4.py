@@ -1,5 +1,7 @@
 """A2 gate regressions. Stub only external Docker, network and sleep calls."""
 import hashlib
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 import os
 from pathlib import Path
 import subprocess
@@ -12,7 +14,6 @@ from test_a2_scan_evidence import load_tool
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "image/runtime"))
-from b2.update import UpdateError
 
 
 class ShellTests(unittest.TestCase):
@@ -41,11 +42,22 @@ class Q4Tests(ShellTests):
 case "$*" in
     *deb.debian.org*) exit 0 ;;
     *GloriousEggroll*) exit 22 ;;
-    *github.com/OuiHeberg/yolks.git*) printf '%s' "$Q4_TEST_GIT_HTTP"; [ "$Q4_TEST_GIT_HTTP" != 000 ] || exit 28 ;;
-    *ghcr.io*) printf '%s' "$Q4_TEST_REGISTRY_HTTP"; [ "$Q4_TEST_REGISTRY_HTTP" != 000 ] || exit 28 ;;
-    *codeload.github.com/OuiHeberg*) printf '000'; exit 28 ;;
+    *github.com/OuiHeberg/yolks.git*) host=github.com; http=$Q4_TEST_GIT_HTTP ;;
+    *ghcr.io*) host=ghcr.io; http=$Q4_TEST_REGISTRY_HTTP ;;
+    *codeload.github.com/OuiHeberg*) host=codeload.github.com; http=000 ;;
     *) exit 99 ;;
 esac
+case " $Q4_TEST_DENY_HOSTS " in
+    *" $host "*)
+        printf '%s DENY dst=%s:443 host=%s\\n' \
+            "${Q4_TEST_TIME:-$(date -u +%FT%TZ)}" "${Q4_TEST_DESTINATION:-192.0.2.1}" "$host" >> "$Q4_TEST_POLICY" ;;
+esac
+printf '%s' "$http"
+if [ "$http" = 000 ]; then
+    if [ "${Q4_TEST_DNS_FAIL:-0}" = 1 ]; then exit 6; fi
+    printf '%s\\n' '*   Trying 192.0.2.1:443...' '* TLSv1.3 (OUT), TLS handshake, Client hello (1):' >&2
+    exit 28
+fi
 """)
         # A timeout has no HTTP response.
         self.env["Q4_TEST_GIT_HTTP"] = "000"
@@ -71,8 +83,7 @@ esac
 
     def run_worker(self, new_hosts):
         hosts = ("ghcr.io", "github.com", "codeload.github.com")
-        evidence = self.work / "evidence"
-        evidence.mkdir()
+        self.evidence = Path(tempfile.mkdtemp(dir=self.work))
         policy = self.work / "policy.log"
 
         def log(hostnames):
@@ -82,17 +93,12 @@ esac
             )
 
         policy.write_text(log(hosts))
-        additions = self.work / "new-policy-lines"
-        additions.write_text(log(new_hosts))
-        self.env.update(Q4_TEST_POLICY=str(policy), Q4_TEST_ADDITIONS=str(additions))
+        self.env.update(Q4_TEST_POLICY=str(policy), Q4_TEST_DENY_HOSTS=" ".join(new_hosts))
         self.executable("docker", """#!/bin/sh
 case "$*" in *'--target a2-network-check'*) ;; *) exit 96 ;; esac
-sh image/base/check-build-network.sh
-result=$?
-cat "$Q4_TEST_ADDITIONS" >> "$Q4_TEST_POLICY"
-exit "$result"
+exec sh image/base/check-build-network.sh
 """)
-        return self.call("tools/a2-q4-check.sh", evidence, policy)
+        return self.call("tools/a2-q4-check.sh", self.evidence, policy)
 
     def test_worker_requires_a_fresh_policy_deny_for_every_old_host(self):
         result = self.run_worker(("ghcr.io", "codeload.github.com"))
@@ -102,9 +108,19 @@ exit "$result"
     def test_worker_records_new_denies_from_the_build_window(self):
         result = self.run_worker(("ghcr.io", "github.com", "codeload.github.com"))
         self.assertEqual(result.returncode, 0, result.stderr)
-        recorded = (self.work / "evidence/q4-policy-denials.log").read_text().splitlines()
+        recorded = (self.evidence / "q4-policy-denials.log").read_text().splitlines()
         self.assertEqual(len(recorded), 3)
         self.assertIn("PHILO_A2_Q4_POLICY_PASS", result.stdout)
+
+    def test_mismatched_policy_records_do_not_confirm_worker_denies(self):
+        hosts = ("ghcr.io", "github.com", "codeload.github.com")
+        for variable, value in (("Q4_TEST_TIME", "2000-01-01T00:00:00Z"),
+                                ("Q4_TEST_DESTINATION", "192.0.2.9"),
+                                ("Q4_TEST_DNS_FAIL", "1")):
+            with self.subTest(variable=variable), patch.dict(self.env, {variable: value}):
+                result = self.run_worker(hosts)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn("PHILO_A2_Q4_POLICY_PASS", result.stdout)
 
 
 class SdkRetryTests(ShellTests):
@@ -151,17 +167,23 @@ esac
 
     def test_query_classifies_only_missing_app_info_root_as_retryable(self):
         sdk = load_tool("a2-steam-sdk")
-        for reason, expected in (("APP_INFO_ROOT", 75), ("BOOTSTRAP_HASH", 1)):
-            failure = UpdateError(reason)
+        for raw, code, reason in ((b"Logged in OK\n", 75, "APP_INFO_ROOT"),
+                                  (b'"620" { "name" "Other app" }', 1, "APP_INFO_APP_ID")):
+            def query(*args, **kwargs):
+                return sdk.update.parse_app_info(raw)
+
+            stderr = StringIO()
             with self.subTest(reason=reason), patch.multiple(
                 sdk,
                 TemporaryDirectory=lambda **_: tempfile.TemporaryDirectory(),
                 StopLatch=lambda: type("Latch", (), {"install": lambda self: None})(),
             ), patch.object(sdk.data_protection, "download_bootstrap", return_value="sha"), \
-                    patch.object(sdk.update, "query_target", side_effect=failure):
+                    patch.object(sdk.update, "query_target", side_effect=query), \
+                    redirect_stdout(StringIO()), redirect_stderr(stderr):
                 with self.assertRaises(SystemExit) as caught:
                     sdk.main()
-                self.assertEqual(caught.exception.code, expected)
+                self.assertEqual(caught.exception.code, code)
+                self.assertIn(reason, stderr.getvalue())
 
 
 class BuildInputTests(ShellTests):

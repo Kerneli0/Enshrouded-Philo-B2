@@ -22,30 +22,8 @@ if [[ $identity != "$current_identity" ]] || (( current_size < offset )); then
 fi
 denies=0
 dd if="$policy" iflag=skip_bytes,count_bytes skip="$offset" count="$((current_size - offset))" status=none |
-    awk '
-        BEGIN {
-            required["host=ghcr.io"] = 1
-            required["host=github.com"] = 1
-            required["host=codeload.github.com"] = 1
-        }
-        $1 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9:]+Z$/ && $2 == "DENY" {
-            for (i = 3; i <= NF; ++i) {
-                if ($i in required) {
-                    print $1, $2, $i
-                    seen[$i] = 1
-                }
-            }
-        }
-        END {
-            for (field in required) {
-                if (!(field in seen)) {
-                    print "Missing fresh Q4 policy deny for " substr(field, 6) > "/dev/stderr"
-                    missing = 1
-                }
-            }
-            exit missing
-        }
-    ' > "$evidence/q4-policy-denials.log" || denies=$?
+    python3 -I -B tools/a2-q4-policy.py "$evidence/q4-build-network.log" \
+    > "$evidence/q4-policy-denials.log" || denies=$?
 if (( result != 0 || denies != 0 )) || ! grep -Fq 'PHILO_A2_UPSTREAM_PROBES_PASS' "$evidence/q4-build-network.log"; then
     exit 1
 fi

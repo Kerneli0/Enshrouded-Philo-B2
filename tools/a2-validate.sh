@@ -13,7 +13,7 @@ case "$(docker info --format '{{.OSType}}/{{.Architecture}}')" in
     *) echo "A2 requires a Linux amd64 Docker daemon" >&2; exit 2 ;;
 esac
 : "${PHILO_PROTON_DIR:?Set PHILO_PROTON_DIR to the directory with both verified GE-Proton archives}"
-: "${A2_Q4_POLICY_LOG:?Set A2_Q4_POLICY_LOG to the node's readable Q4 deny log}"
+: "${A2_Q4_POLICY_LOG:?Set A2_Q4_POLICY_LOG to a readable Q4 deny log from the node}"
 PHILO_PROTON_DIR=$(cd -- "$PHILO_PROTON_DIR" && pwd -P)
 A2_Q4_POLICY_LOG=$(realpath -- "$A2_Q4_POLICY_LOG")
 [[ -f $A2_Q4_POLICY_LOG && -r $A2_Q4_POLICY_LOG ]] || { echo "A2 needs a readable Q4 deny log" >&2; exit 2; }
@@ -25,6 +25,34 @@ cd "$root"
 [[ -z $(git status --porcelain --untracked-files=normal) ]] || { echo "Use the clean A2 Git checkout" >&2; exit 2; }
 mkdir -- "$out"
 evidence=$(cd -- "$out" && pwd -P)
+phase=preflight
+builder_created=false
+cleanup() {
+    result=$?
+    trap - EXIT
+    if $builder_created; then
+        if docker image inspect "$probe_image" >/dev/null 2>&1; then
+            docker image rm "$probe_image" > "$evidence/oci-probe-cleanup.log" 2>&1 || result=1
+        fi
+        if ! docker buildx rm "$builder" > "$evidence/builder-cleanup.log" 2>&1; then
+            printf 'Builder cleanup failed for %s\n' "$builder" >&2
+            result=1
+        fi
+    fi
+    printf '%s\n' "$phase" > "$evidence/a2-last-phase.txt"
+    (
+        cd "$evidence"
+        find . -path './.trivy-cache' -prune -o -type f ! -name SHA256SUMS -print0 |
+            sort -z | xargs -0 -r sha256sum > SHA256SUMS
+    ) || result=1
+    if [[ $result -eq 0 ]]; then
+        echo "PHILO_A2_EVIDENCE_READY $evidence"
+    else
+        printf 'PHILO_A2_EVIDENCE_INCOMPLETE phase=%s directory=%s\n' "$phase" "$evidence" >&2
+    fi
+    exit "$result"
+}
+trap cleanup EXIT
 git rev-parse HEAD > "$evidence/source-commit.txt"
 git rev-parse 'HEAD^{tree}' > "$evidence/source-tree.txt"
 docker version > "$evidence/docker-version.txt"
@@ -38,6 +66,7 @@ done | tee "$evidence/proton-inputs.log"
 
 # Resolve the comparison images before the expensive builds. On the Q4 VM with
 # a host-wide GHCR deny, load these exact images before applying that policy.
+phase=baseline-images
 for role in runtime installer; do
     case "$role" in
         runtime)
@@ -66,33 +95,11 @@ builder_options=()
 if [[ -n ${A2_BUILDER_NETWORK:-} ]]; then
     builder_options+=(--driver-opt "network=$A2_BUILDER_NETWORK")
 fi
-docker buildx create --name "$builder" --driver docker-container "${builder_options[@]}"
-phase=builder-bootstrap
+phase=builder-create
 probe_image="local/philo-a2-oci-probe:$builder"
-cleanup() {
-    result=$?
-    trap - EXIT
-    if docker image inspect "$probe_image" >/dev/null 2>&1; then
-        docker image rm "$probe_image" > "$evidence/oci-probe-cleanup.log" 2>&1 || result=1
-    fi
-    if ! docker buildx rm "$builder" > "$evidence/builder-cleanup.log" 2>&1; then
-        printf 'Builder cleanup failed for %s\n' "$builder" >&2
-        if [[ $result -eq 0 ]]; then result=1; fi
-    fi
-    printf '%s\n' "$phase" > "$evidence/a2-last-phase.txt"
-    (
-        cd "$evidence"
-        find . -path './.trivy-cache' -prune -o -type f ! -name SHA256SUMS -print0 |
-            sort -z | xargs -0 -r sha256sum > SHA256SUMS
-    ) || result=1
-    if [[ $result -eq 0 ]]; then
-        echo "PHILO_A2_EVIDENCE_READY $evidence"
-    else
-        printf 'PHILO_A2_EVIDENCE_INCOMPLETE phase=%s directory=%s\n' "$phase" "$evidence" >&2
-    fi
-    exit "$result"
-}
-trap cleanup EXIT
+docker buildx create --name "$builder" --driver docker-container "${builder_options[@]}"
+builder_created=true
+phase=builder-bootstrap
 docker buildx inspect "$builder" --bootstrap > "$evidence/buildkit.txt"
 docker buildx du --builder "$builder" > "$evidence/initial-cache.txt"
 export BUILDX_BUILDER="$builder"
