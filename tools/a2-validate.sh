@@ -2,7 +2,27 @@
 # Run on an isolated amd64 node, with prefetched Proton archives and the Q4 deny log.
 set -euo pipefail
 
-[[ $# -eq 1 ]] || { echo "Usage: bash tools/a2-validate.sh NEW_EVIDENCE_DIRECTORY" >&2; exit 2; }
+usage() {
+    echo "Usage: bash tools/a2-validate.sh NEW_EVIDENCE_DIRECTORY [--candidate-only | --with-no-winbind]" >&2
+    exit 2
+}
+[[ $# -ge 1 && $# -le 2 ]] || usage
+build_groups=(candidate)
+scan_groups=(candidate)
+proton_versions=(11-16)
+case "${2-}" in
+    '')
+        build_groups=(control candidate no-winbind)
+        scan_groups+=(no-winbind)
+        proton_versions=(11-9 11-16)
+        ;;
+    --candidate-only) ;;
+    --with-no-winbind)
+        build_groups+=(no-winbind)
+        scan_groups+=(no-winbind)
+        ;;
+    *) usage ;;
+esac
 for tool in docker trivy python3 git; do
     command -v "$tool" >/dev/null || { echo "A2 requires $tool" >&2; exit 127; }
 done
@@ -55,12 +75,13 @@ cleanup() {
 trap cleanup EXIT
 git rev-parse HEAD > "$evidence/source-commit.txt"
 git rev-parse 'HEAD^{tree}' > "$evidence/source-tree.txt"
+printf '%s\n' "${build_groups[@]}" > "$evidence/build-groups.txt"
 docker version > "$evidence/docker-version.txt"
 docker buildx version > "$evidence/buildx-version.txt"
 trivy --config '' --version > "$evidence/trivy-version.txt"
 grep -Fxq 'Version: 0.77.0' "$evidence/trivy-version.txt"
 phase=proton-inputs
-for proton in 11-9 11-16; do
+for proton in "${proton_versions[@]}"; do
     sh image/base/proton-archive.sh verify image/base/proton.lock.tsv "$proton" "$PHILO_PROTON_DIR" || exit $?
 done | tee "$evidence/proton-inputs.log"
 phase=regression
@@ -119,7 +140,7 @@ phase=q4-network
 bash tools/a2-q4-check.sh "$evidence" "$A2_Q4_POLICY_LOG" 2>&1 | tee "$evidence/q4-policy-check.log"
 
 sdk_failed=0
-for group in control candidate no-winbind; do
+for group in "${build_groups[@]}"; do
     phase="$group-build"
     args=()
     tag=v1.1.0-rc1
@@ -182,17 +203,21 @@ for role in runtime installer; do
     image_id=$(cat "$evidence/baseline-$role.image-id")
     "${scan[@]}" --image-src docker --format json --output "$evidence/baseline-$role.vuln.json" "$image_id"
     python3 -I -B tools/a2-security-diff.py --stamp "$evidence/baseline-$role.vuln.json"
-    for group in candidate no-winbind; do
+    for group in "${scan_groups[@]}"; do
         image_id=$(cat "$evidence/$group-$role.image-id")
         "${scan[@]}" --image-src docker --format json --output "$evidence/$group-$role.vuln.json" "$image_id"
         python3 -I -B tools/a2-security-diff.py --stamp "$evidence/$group-$role.vuln.json"
         "${scan[@]}" --image-src docker --format cyclonedx --output "$evidence/$group-$role.cdx.json" "$image_id"
+        python3 -I -B tools/a2-security-diff.py --check-sbom "$evidence/$group-$role.cdx.json" |
+            tee -a "$evidence/sbom-identities.log"
     done
 done
 [[ $(sha256sum "$cache/db/trivy.db" | cut -d' ' -f1) == "$(cat "$evidence/trivy-db.sha256")" ]]
 cmp "$cache/db/metadata.json" "$evidence/trivy-db-metadata.json"
 python3 -I -B tools/a2-security-diff.py "$evidence" | tee "$evidence/security-summary.txt"
-python3 -I -B tools/a2-security-diff.py --no-winbind "$evidence" | tee "$evidence/security-summary-no-winbind.txt"
+if [[ ${#scan_groups[@]} -gt 1 ]]; then
+    python3 -I -B tools/a2-security-diff.py --no-winbind "$evidence" | tee "$evidence/security-summary-no-winbind.txt"
+fi
 if (( sdk_failed )); then
     phase=steam-sdk
     exit 1

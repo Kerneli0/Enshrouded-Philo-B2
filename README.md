@@ -1,6 +1,6 @@
 # Philo-B2 · 雾锁王国专用服务器 Egg
 
-**版本：v1.0.2｜适用平台：Pterodactyl（翼龙面板）/ Wings｜项目源码：MIT**
+**当前源码为 v1.1.0 RC1 · A2 R6 候选｜正式部署版为 v1.0.2｜适用平台为翼龙面板／Wings**
 
 Philo-B2 是面向《雾锁王国》（Enshrouded）专用服务器的通用 Egg 与容器镜像项目，针对游戏 1.0 正式版后部分旧社区 Egg 出现的安装、启动与兼容性问题设计。它保留翼龙面板的原生使用方式，并加强游戏更新、存档与配置保护。
 
@@ -28,7 +28,11 @@ Philo-B2 是面向《雾锁王国》（Enshrouded）专用服务器的通用 Egg
 | 定时计划 | 使用面板计划任务实现定时重启、停服、备份等操作 |
 | 多环境使用 | 标准节点、动态主分配端口，无固定宿主、实例 ID、私人授权或专属节点要求 |
 
-## 快速开始
+## v1.1.0 RC1 候选复验
+
+在隔离 Linux amd64 虚拟机用审核包的 `run-a2.sh` 构建和复扫候选双镜像。候选 Egg 为 [Philo-B2-v1.1.0-rc1-egg.json](Philo-B2-v1.1.0-rc1-egg.json)，与本轮实际 runtime、installer 镜像配对验收。A2 独立复审放行后，在隔离翼龙实例用候选 Egg 验证面板、客户端和旧世界迁移。[构建与依赖](DEPENDENCIES.md) · [验证说明](VALIDATION.md)
+
+## v1.0.2 正式部署快速开始
 
 1. 确保使用 Linux x86_64（amd64）节点，并已安装正常工作的 Panel、Wings、Docker。
 2. 从项目发行页取得 [Philo-B2-v1.0.2-egg.json](Philo-B2-v1.0.2-egg.json)。
@@ -48,6 +52,8 @@ Philo-B2 是面向《雾锁王国》（Enshrouded）专用服务器的通用 Egg
 - 游戏版本随 Steam 公共分支变化，不锁定历史游戏 build。对已验收的版本及未实测范围见 [验证说明](VALIDATION.md)。
 
 ## 容器镜像
+
+下表为 v1.0.2 正式镜像。RC1 候选使用 `local/philo-b2:v1.1.0-rc1` 与 `local/philo-b2-installer:v1.1.0-rc1`，复验记录应绑定本次实际构建的 image ID。
 
 | 镜像用途 | 版本引用 |
 |---|---|

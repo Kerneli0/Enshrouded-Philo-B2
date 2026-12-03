@@ -24,6 +24,33 @@ OCI = load_tool("a2-oci-evidence")
 
 
 class ScanEvidenceTests(unittest.TestCase):
+    def test_sbom_requires_the_candidate_image_id_and_layers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            report = root / "candidate-runtime.cdx.json"
+            image_id = "sha256:" + "1" * 64
+            layers = ["sha256:" + digit * 64 for digit in ("2", "3")]
+            (root / "candidate-runtime.image-id").write_text(image_id + "\n")
+            (root / "candidate-runtime.diffids.json").write_text(json.dumps(layers))
+            properties = [{"name": "aquasecurity:trivy:ImageID", "value": image_id}]
+            properties += [{"name": "aquasecurity:trivy:DiffID", "value": layer} for layer in reversed(layers)]
+            document = {
+                "bomFormat": "CycloneDX",
+                "metadata": {"component": {"type": "container", "properties": properties}},
+                "components": [{"name": "debian"}],
+            }
+            report.write_text(json.dumps(document))
+            DIFF.check_sbom(report)
+
+            for position in range(len(properties)):
+                with self.subTest(property=properties[position]["name"]):
+                    original = properties[position]["value"]
+                    properties[position]["value"] = "sha256:" + "4" * 64
+                    report.write_text(json.dumps(document))
+                    with self.assertRaisesRegex(ValueError,"SBOM does not match"):
+                        DIFF.check_sbom(report)
+                    properties[position]["value"] = original
+
     def test_oci_hashes_raw_manifest_and_binds_it_to_the_loaded_image(self):
         files = {}
 

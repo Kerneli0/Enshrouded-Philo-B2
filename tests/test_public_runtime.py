@@ -4,6 +4,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shlex
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -16,14 +17,18 @@ EGG = ROOT / "Philo-B2-v1.0.2-egg.json"
 TEMPLATE = ROOT / "image/schema/native-template.sanitized.json"
 
 class PublicEgg(unittest.TestCase):
-    def test_rc1_changes_only_its_local_image_references_and_title(self):
+    def test_rc1_keeps_the_published_egg_contract_and_matches_the_image_command(self):
         baseline = json.loads(EGG.read_text())
         candidate = json.loads((ROOT / "Philo-B2-v1.1.0-rc1-egg.json").read_text())
         self.assertEqual(list(candidate["docker_images"].values()), ["~local/philo-b2:v1.1.0-rc1"])
         install = candidate["scripts"]["installation"]
         self.assertEqual(install["container"], "local/philo-b2-installer:v1.1.0-rc1")
         self.assertEqual(len(candidate["variables"]), 27)
-        for key in ("_comment", "name", "docker_images"):
+        dockerfile = (ROOT / "image/Dockerfile").read_text()
+        runtime = dockerfile.split("FROM common AS runtime", 1)[1].split("FROM common AS installer", 1)[0]
+        cmd, = [json.loads(line.removeprefix("CMD ")) for line in runtime.splitlines() if line.startswith("CMD ")]
+        self.assertEqual(shlex.split(candidate["startup"]),cmd)
+        for key in ("_comment", "name", "docker_images", "startup"):
             baseline[key] = candidate[key]
         baseline["scripts"]["installation"]["container"] = install["container"]
         self.assertEqual(baseline, candidate)

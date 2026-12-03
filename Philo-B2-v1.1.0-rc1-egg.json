@@ -27,7 +27,7 @@
       "script": "#!/bin/bash\nset -euo pipefail\nexec /opt/b2/install.sh\n"
     }
   },
-  "startup": "/opt/b2/supervisor.py",
+  "startup": "/usr/bin/python3 -I -B /opt/b2/supervisor.py",
   "variables": [
     {
       "name": "服务器名称",

@@ -174,17 +174,29 @@ def atomic_public_write(path,raw,st,data):
     finally:tmp.unlink(missing_ok=True)
 
 
+def paths_overlap(first,second):
+    # The game resolves Windows paths under Proton, including case aliases.
+    left = PurePosixPath(first.as_posix().casefold())
+    right = PurePosixPath(second.as_posix().casefold())
+    return left.is_relative_to(right) or right.is_relative_to(left)
+
+
+def validate_paths(data,root):
+    save=safe_dir(root,data.get("saveDirectory","./savegame"))
+    logs=safe_dir(root,data.get("logDirectory","./logs"))
+    need(not paths_overlap(save,logs),"PATH_OVERLAP")
+    for p in (save,logs):
+        for internal in (root/".philo",root/".steam",root/"steamcmd",root/"steamapps"):
+            need(not paths_overlap(p,internal),"PATH_OVERLAP")
+    return save,logs
+
+
 def validate_public(data,root):
     # Validate only fields needed by this adapter and filesystem safety.
     # Future/optional fields are preserved and the native game validates them.
     need(name_ok(data.get("name")),"NAME_INVALID")
     need(type(data.get("slotCount")) is int and 1<=data["slotCount"]<=16,"SLOTS_INVALID")
-    save=safe_dir(root,data.get("saveDirectory","./savegame"))
-    logs=safe_dir(root,data.get("logDirectory","./logs"))
-    need(not save.is_relative_to(logs) and not logs.is_relative_to(save),"PATH_OVERLAP")
-    for p in (save,logs):
-        for internal in (root/".philo",root/".steam",root/"steamcmd",root/"steamapps"):
-            need(not p.is_relative_to(internal) and not internal.is_relative_to(p),"PATH_OVERLAP")
+    save,logs=validate_paths(data,root)
     if "gameSettings" in data:need(type(data["gameSettings"]) is dict,"SCHEMA_GAME")
     groups=data.get("userGroups")
     if groups is not None:

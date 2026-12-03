@@ -74,10 +74,9 @@ def protected_paths(root):
     if exists(cfg):
         try:
             data = config.strict(config.read_config(cfg)[0])
-            result += [config.safe_dir(root, data.get(k,default)) for k,default in (("saveDirectory","./savegame"),("logDirectory","./logs"))]
+            result += config.validate_paths(data,root)
         except (config.ConfigError, KeyError):
             raise u.UpdateError("UNSAFE_CONFIG_PATH") from None
-    need(not any(q.is_relative_to(root/".philo") for q in result), "CONFIG_PATH_OVERLAP")
     result += [q for q in (root/"steamapps/compatdata",root/"Steam/steamapps/compatdata") if exists(q)]
     return result
 
@@ -90,7 +89,7 @@ def asset_name(name, root, protected):
              and (name == "Steam" or name.casefold() not in PROTECTED)
              and not name.casefold().startswith(("proton-prefix", "wineprefix")), "PROTECTED_ASSET")
     p = root/name
-    need(not any(p.is_relative_to(q) or q.is_relative_to(p) for q in protected), "ASSET_DATA_OVERLAP")
+    need(not any(config.paths_overlap(p,q) for q in protected), "ASSET_DATA_OVERLAP")
     return p
 
 def names_ok(names, root, protected):
@@ -100,11 +99,23 @@ def names_ok(names, root, protected):
         asset_name(name, root, protected)
     return names
 
-def sweep(path):
+def sweep(path, *, legacy_sdk=False):
     """Never follow symlinks, devices or cross-filesystem directory mounts."""
     dev = path.parent.stat().st_dev
+    legacy_alias = path/"steamservice.so" if legacy_sdk else None
     def walk(p):
         s = p.lstat()
+        if p == legacy_alias and stat.S_ISLNK(s.st_mode):
+            # The old community entrypoint created this exact sibling alias.
+            # Omit it from the old inventory so the journal can replace the
+            # SDK directory intact and restore it intact on interruption.
+            client = path/"steamclient.so"
+            need(s.st_dev == dev and os.readlink(p) == client.name and exists(client),
+                 "UNSAFE_ASSET_OR_SAVE")
+            target = client.lstat()
+            need(target.st_dev == dev and stat.S_ISREG(target.st_mode) and target.st_nlink == 1,
+                 "UNSAFE_ASSET_OR_SAVE")
+            return
         need(s.st_dev == dev and (stat.S_ISREG(s.st_mode) or stat.S_ISDIR(s.st_mode)),
              "UNSAFE_ASSET_OR_SAVE")
         if stat.S_ISREG(s.st_mode):
@@ -115,8 +126,9 @@ def sweep(path):
                 yield from walk(child)
     yield from walk(path)
 
-def inventory(root, names):
-    return sorted(str(p.relative_to(root)) for n in names for p,_ in sweep(root/n))
+def inventory(root, names, *, legacy_sdks=False):
+    return sorted(str(p.relative_to(root)) for n in names
+                  for p,_ in sweep(root/n,legacy_sdk=legacy_sdks and n in SDK))
 
 def backup_world(root):
     """Archive config and both default/custom world paths, then read back each file."""
@@ -438,7 +450,7 @@ def commit(root,work,target,latch):
             need(case_alias.get(name.casefold(),name)==name,"ASSET_CASE_ALIAS")
     new_inventory={"roots":new_names,"paths":inventory(stage,new_names)}
     old=[n for n in names if exists(root/n)]
-    old_paths=set(inventory(root,old))
+    old_paths=set(inventory(root,old,legacy_sdks=True))
     preserve=bool(old_paths and known is None)
     untracked=untracked_paths(old_paths,known["paths"],retired) if known is not None else []
     # Flush downloaded regular files and directory entries before publishing

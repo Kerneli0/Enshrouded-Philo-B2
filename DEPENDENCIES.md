@@ -23,7 +23,7 @@ bash build-check.sh
 bash build-check.sh --no-winbind
 ```
 
-先验证 11-9 对照镜像，再构建 11-16 默认候选和裁剪试验镜像。脚本检查两个目标的平台、入口、用户、信号、共同构建摘要、安装包及兼容层。实构建和冒烟均通过时输出 `PHILO_BUILD_PASS`。默认开发标签为 `local/philo-b2:v1.1.0-rc1`、`local/philo-b2-installer:v1.1.0-rc1`，对照标签另加 `-proton11-9`。脚本按示例用 `bash` 或 `sh` 调用。
+建立 Proton 对照时先验证 11-9，再构建 11-16 默认候选和裁剪试验镜像。R6 定向复验直接构建 11-16 默认双镜像。脚本检查两个目标的平台、入口、用户、信号、共同构建摘要、安装包及兼容层。实构建和冒烟均通过时输出 `PHILO_BUILD_PASS`。默认开发标签为 `local/philo-b2:v1.1.0-rc1`、`local/philo-b2-installer:v1.1.0-rc1`，对照标签另加 `-proton11-9`。脚本按示例用 `bash` 或 `sh` 调用。
 
 ```bash
 PYTHONPATH=image:tests python3 -B -m unittest discover -s tests
@@ -32,15 +32,13 @@ PYTHONPATH=image:tests python3 -B -m unittest discover -s tests
 测试涵盖安装与更新事务、游戏文件校验、存档保护、中断恢复及 A2 检查。正式包中的 `run-a2.sh` 提供取证入口。从源码检出目录也可执行下列命令。请替换策略日志路径。
 
 ```bash
-for proton in 11-9 11-16; do
-    sh image/base/proton-archive.sh fetch image/base/proton.lock.tsv "$proton" ../proton-inputs || break
-done
+sh image/base/proton-archive.sh fetch image/base/proton.lock.tsv 11-16 ../proton-inputs
 PHILO_PROTON_DIR=../proton-inputs A2_Q4_POLICY_LOG=/path/to/transparent-proxy.log \
-    bash tools/a2-validate.sh ../philo-a2-evidence
+    bash tools/a2-validate.sh ../philo-a2-evidence --candidate-only
 ```
 
 为测试构建器的实际出网配置 Q4 策略。先备齐 Proton 归档，再屏蔽 `ghcr.io`、`github.com`、`codeload.github.com`。允许 Docker Hub、Debian 与 Debian Snapshot。Steam SDK 需要 Valve 出网。若整个 VM 屏蔽 GHCR，提前载入锁定的 v1.0.2 对照双镜像。Q4 在同一 BuildKit worker 探测原镜像和原 Git、归档地址，核对节点策略日志中本轮新增的 `UTC时间 DENY dst=目标IP:443 host=域名` 记录。日志须匹配探针的 TLS ClientHello、目的地址和时间窗。实际验收由独立节点操作者提供并留存策略来源和原始日志。沿用基础镜像的证书信任库。
 
-A2 使用 Trivy 0.77.0，默认下载本轮专用 DB。设置 `TRIVY_CACHE_DIR` 可以使用预取 DB，元数据须满足 `UpdatedAt ≤ 扫描开始时刻 < NextUpdate`。脚本将 DB 复制到本轮 `.trivy-cache/db/`。同轮六份漏洞报告覆盖正式基线、默认候选和裁剪候选的 runtime 与 installer，并保留同库校验信息。默认候选及裁剪候选分别生成双 SBOM 和漏洞差异。差异表中 `package_not_in_inventory` 表示包已从候选清单移除。`baseline_severity` 记录原严重度，此时 `severity`（候选严重度）留空。两套候选及 11-9 对照镜像共记录六份按 image ID 采集的 Proton 组件清单。
+A2 使用 Trivy 0.77.0，默认下载本轮专用 DB。设置 `TRIVY_CACHE_DIR` 可以使用预取 DB，元数据须满足 `UpdatedAt ≤ 扫描开始时刻 < NextUpdate`。脚本将 DB 复制到本轮 `.trivy-cache/db/`。定向复验生成正式基线和默认候选的四份同库漏洞报告、候选双 SBOM、两份按 image ID 采集的 Proton 清单及漏洞差异。用 `--with-no-winbind` 可同时采集裁剪双镜像。只给证据目录参数会运行原完整流程，含 11-9 对照，此时须另备 11-9 归档。差异表中 `package_not_in_inventory` 表示包已从候选清单移除，对应原严重度见 `baseline_severity`。
 
-A2 保存 OCI index、manifest 与 config 的原始字节，核对 Docker 加载后的镜像 ID 和层 DiffID。Buildx 的 `*.build.json` 用于诊断。运行 `bash tools/a2-sdk-check.sh <runtime-image-id>` 可单次验证 Steam SDK。正式取证遇到 `APP_INFO_ROOT` 会在同一镜像 ID 上启动干净容器复测，最多追加两次，每次保留日志与退出码。
+A2 保存 OCI index、manifest 与 config 的原始字节，并校验 Docker、漏洞报告、CycloneDX 与实际镜像的对应关系。SBOM 的镜像 ID 和 DiffID 必须与构建记录相同。`source-commit.txt` 与 `source-tree.txt` 绑定 Git 源码，镜像 OCI revision 对应构建入口对 `image/` 内容计算的摘要。运行 `bash tools/a2-sdk-check.sh <runtime-image-id>` 可单次验证 Steam SDK。正式取证遇到 `APP_INFO_ROOT` 会在同一镜像 ID 上启动干净容器复测，最多追加两次，每次保留日志与退出码。

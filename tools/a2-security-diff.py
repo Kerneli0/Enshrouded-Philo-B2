@@ -33,6 +33,21 @@ def provenance_file(path):
     return path.with_suffix(".provenance.json")
 
 
+def check_sbom(path):
+    prefix = path.name.removesuffix(".cdx.json")
+    image_id = path.with_name(prefix + ".image-id").read_text().strip()
+    layers = json.loads(path.with_name(prefix + ".diffids.json").read_bytes())
+    document = json.loads(path.read_bytes())
+    component = document.get("metadata", {}).get("component", {})
+    properties = component.get("properties") or []
+    ids = [prop["value"] for prop in properties if prop["name"] == "aquasecurity:trivy:ImageID"]
+    diffs = [prop["value"] for prop in properties if prop["name"] == "aquasecurity:trivy:DiffID"]
+    if (document.get("bomFormat") != "CycloneDX" or component.get("type") != "container"
+            or not document.get("components") or not re.fullmatch(r"sha256:[0-9a-f]{64}", image_id)
+            or ids != [image_id] or not layers or sorted(diffs) != sorted(layers)):
+        raise ValueError(f"SBOM does not match image config and layers: {path}")
+
+
 def parse(path):
     recorded = json.loads(provenance_file(path).read_bytes())
     if recorded != provenance(path):
@@ -99,9 +114,12 @@ if __name__ == "__main__":
         with provenance_file(report).open("x", encoding="utf-8") as output:
             json.dump(provenance(report), output, indent=2, sort_keys=True)
             output.write("\n")
+    elif len(sys.argv) == 3 and sys.argv[1] == "--check-sbom":
+        check_sbom(Path(sys.argv[2]))
+        print(f"PHILO_A2_SBOM_IDENTITY_PASS {Path(sys.argv[2]).name}")
     elif len(sys.argv) == 2:
         main(Path(sys.argv[1]))
     elif len(sys.argv) == 3 and sys.argv[1] == "--no-winbind":
         main(Path(sys.argv[2]), "no-winbind")
     else:
-        raise SystemExit("Usage: a2-security-diff.py [--no-winbind] EVIDENCE_DIRECTORY | --stamp REPORT")
+        raise SystemExit("Usage: a2-security-diff.py [--no-winbind] EVIDENCE_DIRECTORY | --stamp REPORT | --check-sbom SBOM")
