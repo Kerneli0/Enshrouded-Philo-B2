@@ -23,6 +23,7 @@ docker version > "$evidence/docker-version.txt"
 docker buildx version > "$evidence/buildx-version.txt"
 trivy --config '' --version > "$evidence/trivy-version.txt"
 grep -Fxq 'Version: 0.77.0' "$evidence/trivy-version.txt"
+PYTHONPATH=image:tests python3 -B -m unittest discover -s tests 2>&1 | tee "$evidence/regression.log"
 
 export BUILDKIT_PROGRESS=plain
 builder="philo-a2-$(python3 -c 'import secrets; print(secrets.token_hex(8))')"
@@ -69,17 +70,28 @@ PY
     done
 done
 
-cache="${TRIVY_CACHE_DIR:-$evidence/.trivy-cache}"
-if [[ ! -s $cache/db/trivy.db ]]; then
+cache="$evidence/.trivy-cache"
+if [[ -n ${TRIVY_CACHE_DIR:-} ]]; then
+    source_db="$TRIVY_CACHE_DIR/db"
+    python3 -I -B tools/a2-trivy-db.py "$source_db/metadata.json" >/dev/null
+    mkdir -p "$cache/db"
+    cp "$source_db/metadata.json" "$cache/db/metadata.json"
+    cp --reflink=auto "$source_db/trivy.db" "$cache/db/trivy.db"
+    cmp "$source_db/metadata.json" "$cache/db/metadata.json"
+    cmp "$source_db/trivy.db" "$cache/db/trivy.db"
+else
     trivy --config '' --cache-dir "$cache" image --disable-telemetry --download-db-only --no-progress
 fi
+test -s "$cache/db/trivy.db"
 cp "$cache/db/metadata.json" "$evidence/trivy-db-metadata.json"
 sha256sum "$cache/db/trivy.db" | cut -d' ' -f1 > "$evidence/trivy-db.sha256"
+python3 -I -B tools/a2-trivy-db.py "$evidence/trivy-db-metadata.json" > "$evidence/trivy-db-freshness.json"
 touch "$evidence/.empty-trivyignore"
 scan=(trivy --config '' --cache-dir "$cache" image --disable-telemetry --platform linux/amd64 --scanners vuln
       --skip-db-update --skip-java-db-update --offline-scan --list-all-pkgs
       --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL --ignore-unfixed=false
       --ignorefile "$evidence/.empty-trivyignore" --no-progress)
+printf '%s\n' "${scan[@]}" --image-src docker --format json > "$evidence/trivy-scan-profile.txt"
 
 for role in runtime installer; do
     case "$role" in
@@ -99,12 +111,20 @@ for role in runtime installer; do
     fi
     printf 'sha256:%s\n' "$config" > "$evidence/baseline-$role.image-id"
     "${scan[@]}" --image-src docker --format json --output "$evidence/baseline-$role.vuln.json" "sha256:$config"
+    python3 -I -B tools/a2-security-diff.py --stamp "$evidence/baseline-$role.vuln.json"
     image_id=$(cat "$evidence/candidate-$role.image-id")
     "${scan[@]}" --image-src docker --format json --output "$evidence/candidate-$role.vuln.json" "$image_id"
+    python3 -I -B tools/a2-security-diff.py --stamp "$evidence/candidate-$role.vuln.json"
     "${scan[@]}" --image-src docker --format cyclonedx --output "$evidence/candidate-$role.cdx.json" "$image_id"
     docker run --rm --read-only --network none --entrypoint /usr/bin/python3 -i "$image_id" -I -B - \
         < tools/a2-proton-inventory.py > "$evidence/candidate-$role.proton.json"
 done
 [[ $(sha256sum "$cache/db/trivy.db" | cut -d' ' -f1) == "$(cat "$evidence/trivy-db.sha256")" ]]
+cmp "$cache/db/metadata.json" "$evidence/trivy-db-metadata.json"
 python3 -I -B tools/a2-security-diff.py "$evidence" | tee "$evidence/security-summary.txt"
+(
+    cd "$evidence"
+    find . -path './.trivy-cache' -prune -o -type f ! -name SHA256SUMS -print0 |
+        sort -z | xargs -0 -r sha256sum > SHA256SUMS
+)
 echo "PHILO_A2_EVIDENCE_READY $evidence"

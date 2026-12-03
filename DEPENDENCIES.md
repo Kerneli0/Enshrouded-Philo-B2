@@ -16,9 +16,9 @@ Linux amd64、Docker Engine、BuildKit/buildx、Bash、Python 3。Dockerfile 固
 ## 本地候选构建
 
 ```bash
-./build.sh --dry-run
-./build-check.sh --proton=11-9
-./build-check.sh
+bash build.sh --dry-run
+bash build-check.sh --proton=11-9
+bash build-check.sh
 ```
 
 先验证 11-9 对照镜像，再构建默认 11-16 候选。脚本构建两个目标，并检查平台、入口、用户、信号、共同构建摘要、安装包及兼容层。只有实构建和镜像冒烟均通过才会输出 `PHILO_BUILD_PASS`。开发标签为 `local/philo-b2:v1.1.0-rc1`、`local/philo-b2-installer:v1.1.0-rc1`，对照标签另加 `-proton11-9`。
@@ -28,3 +28,5 @@ PYTHONPATH=image:tests python3 -B -m unittest discover -s tests
 ```
 
 测试涵盖安装和更新事务、游戏文件校验、容量判断、存档保护和中断恢复。真实 Docker 构建及 Wings/客户端测试结果以 A2/A3 记录为准。
+
+在独立节点运行 `bash tools/a2-validate.sh ../philo-a2-evidence` 采集阶段证据。默认下载本轮专用 Trivy DB。设置 `TRIVY_CACHE_DIR` 可以使用预取 DB，要求其元数据的 `UpdatedAt` 和 `NextUpdate` 覆盖扫描开始时间。脚本将它复制到本轮的 `.trivy-cache/db/`。同轮四份漏洞报告携带独立校验信息，差异脚本拒绝混用其他轮次的报告。

@@ -1,14 +1,42 @@
 """Compare High/Critical findings from full Debian image scans."""
 
 import csv
+import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
 SEVERITIES = {"CRITICAL", "HIGH"}
 
 
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def provenance(path):
+    directory = path.parent
+    db_sha = (directory / "trivy-db.sha256").read_text().strip()
+    if not re.fullmatch("[0-9a-f]{64}", db_sha):
+        raise ValueError("Invalid Trivy DB SHA-256")
+    fields = ("trivy-version.txt", "trivy-db-metadata.json", "trivy-db-freshness.json",
+              "trivy-scan-profile.txt")
+    return {
+        "trivy_db_sha256": db_sha,
+        "report_sha256": digest(path),
+        "inputs_sha256": {name: digest(directory / name) for name in fields},
+    }
+
+
+def provenance_file(path):
+    return path.with_suffix(".provenance.json")
+
+
 def parse(path):
+    recorded = json.loads(provenance_file(path).read_bytes())
+    if recorded != provenance(path):
+        raise ValueError(f"Scan provenance differs from this A2 run: {path}")
     report = json.loads(path.read_bytes())
     metadata = report.get("Metadata", {})
     if metadata.get("OS", {}).get("Family") != "debian":
@@ -38,13 +66,18 @@ def parse(path):
 
 
 def main(directory):
+    reports = {
+        role: (
+            parse(directory / f"baseline-{role}.vuln.json"),
+            parse(directory / f"candidate-{role}.vuln.json"),
+        )
+        for role in ("runtime", "installer")
+    }
     with (directory / "security-diff.tsv").open("w", newline="", encoding="utf-8") as stream:
         rows = csv.writer(stream, delimiter="\t", lineterminator="\n")
         rows.writerow(("image", "target", "type", "package", "arch", "cve", "status",
                        "baseline_severity", "baseline_version", "severity", "installed", "fixed_version"))
-        for role in ("runtime", "installer"):
-            _, baseline = parse(directory / f"baseline-{role}.vuln.json")
-            packages, candidate = parse(directory / f"candidate-{role}.vuln.json")
+        for role, ((_, baseline), (packages, candidate)) in reports.items():
             names = {key[:3] for key in packages}
             for key in sorted(baseline.keys() | candidate.keys()):
                 old, new = baseline.get(key, {}), candidate.get(key, {})
@@ -60,4 +93,12 @@ def main(directory):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    if len(sys.argv) == 3 and sys.argv[1] == "--stamp":
+        report = Path(sys.argv[2])
+        with provenance_file(report).open("x", encoding="utf-8") as output:
+            json.dump(provenance(report), output, indent=2, sort_keys=True)
+            output.write("\n")
+    elif len(sys.argv) == 2:
+        main(Path(sys.argv[1]))
+    else:
+        raise SystemExit("Usage: a2-security-diff.py EVIDENCE_DIRECTORY | --stamp REPORT")
