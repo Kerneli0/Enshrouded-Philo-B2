@@ -254,6 +254,21 @@ class PublicRuntime(unittest.TestCase):
         self.assertIn("B2_START_FAILED UNSAFE_PARENT",self.lines)
         game.assert_not_called()
 
+    def test_inaccessible_manifest_is_distinct_from_uninstalled(self):
+        manifest=self.root/"steamapps/appmanifest_2278520.acf"
+        manifest.parent.mkdir()
+        manifest.write_bytes(b"installed but inaccessible")
+        lstat=os.lstat
+        def denied(path,*args,**kwargs):
+            if path==manifest or path==str(manifest):
+                raise PermissionError("manifest search denied")
+            return lstat(path,*args,**kwargs)
+        with patch.object(os,"lstat",side_effect=denied), patch.object(Path,"lstat",autospec=True,side_effect=denied):
+            rc,game=self.exercise()
+        self.assertEqual(rc,78)
+        self.assertIn("B2_START_FAILED FILE_IO",self.lines)
+        game.assert_not_called()
+
     def test_auto_update_and_stop_before_game(self):
         installed(self.root)
         self.env.update(AUTO_UPDATE="1",VALIDATE="1")

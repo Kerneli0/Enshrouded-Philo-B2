@@ -265,6 +265,50 @@ class PublicInstallTests(unittest.TestCase):
         with patch.object(u,"run",side_effect=u.UpdateError("STEAMCMD_FAILED")):
             with self.assertRaises(u.UpdateError):self.update()
         self.assertEqual(u.inspect_install(self.root),old)
+
+    def test_successful_retry_keeps_bounded_logs_after_staging_cleanup(self):
+        def worker(stage,state,latch,**kw):
+            write(state/"steam-123-1.log",b"old progress\n"+b"x"*16384+b"state is 0x402 after update job.\n")
+            write(state/"steam-123-2.log",b"Success! App '2278520' fully installed.\n")
+            return self.worker(stage,state,latch,**kw)
+        with patch.object(u,"run",side_effect=worker):
+            self.assertEqual(self.update()["buildid"],BUILD)
+        self.assertFalse((self.root/".philo/work").exists())
+        log=(self.root/".philo/last-steam-retry.log").read_bytes()
+        self.assertNotIn(b"old progress",log)
+        self.assertIn(b"steam-123-1.log",log)
+        self.assertIn(b"state is 0x402 after update job.",log)
+        self.assertIn(b"steam-123-2.log",log)
+        self.assertIn(b"Success! App '2278520' fully installed.",log)
+        self.assertLessEqual(len(log),2*16384+128)
+
+    def test_exhausted_retry_keeps_both_logs_and_latest_raw_error(self):
+        def worker(stage,state,latch,**kw):
+            for attempt in (1,2):
+                path=state/f"steam-123-{attempt}.log"
+                write(path,f"failed attempt {attempt}\n".encode())
+                os.utime(path,(attempt,attempt))
+            raise u.UpdateError("STEAMCMD_FAILED")
+        with patch.object(u,"run",side_effect=worker):
+            with self.assertRaisesRegex(u.UpdateError,"^STEAMCMD_FAILED$"):self.update()
+        self.assertFalse((self.root/".philo/work").exists())
+        log=(self.root/".philo/last-steam-retry.log").read_bytes()
+        self.assertIn(b"failed attempt 1",log)
+        self.assertIn(b"failed attempt 2",log)
+        self.assertEqual((self.root/".philo/last-update-error.log").read_bytes(),b"failed attempt 2\n")
+
+    def test_empty_second_attempt_does_not_discard_the_first_log(self):
+        def worker(stage,state,latch,**kw):
+            write(state/"steam-123-1.log",b"first error\n")
+            write(state/"steam-123-2.log",b"")
+            raise u.UpdateError("STEAMCMD_FAILED")
+        with patch.object(u,"run",side_effect=worker):
+            with self.assertRaisesRegex(u.UpdateError,"^STEAMCMD_FAILED$"):self.update()
+        log=(self.root/".philo/last-steam-retry.log").read_bytes()
+        self.assertIn(b"first error",log)
+        self.assertIn(b"steam-123-2.log",log)
+        self.assertIn(b"[SteamCMD output unavailable]",log)
+
     def test_backup_failure_and_space_failure(self):
         self.update();old=u.inspect_install(self.root);self.target={"buildid":BUILD+1,"depot_manifest":"123"}
         for name in ("backup_world","require_space"):

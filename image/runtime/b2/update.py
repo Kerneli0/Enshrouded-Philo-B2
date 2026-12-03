@@ -335,7 +335,12 @@ def inspect_install(volume,*,expected_build=None,match_source=True,expected_depo
     manifest=steamapps/f"appmanifest_{APP}.acf"
     executable=volume/"enshrouded_server.exe"
     need(absent(steamapps) or real_dir(steamapps),"UNSAFE_PARENT")
-    need(not (absent(manifest) and absent(executable)),"NOT_INSTALLED")
+    missing=0
+    for path in (manifest,executable):
+        try:path.lstat()
+        except FileNotFoundError:missing+=1
+        except OSError:raise UpdateError("FILE_IO") from None
+    need(missing!=2,"NOT_INSTALLED")
     raw=read(manifest,4*1024**2)
     result={"buildid":check_manifest(raw,expected_build,expected_depot),"manifest_sha256":hashlib.sha256(raw).hexdigest(),
             "exe_sha256":check_pe(executable)}

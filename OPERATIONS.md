@@ -97,6 +97,7 @@ Panel 备份包含服务器数据文件，不包含 Panel 数据库里的启动�
 | B2_START_FAILED DISK_HEADROOM | 检查实例配额及宿主真实可用空间，更新/备份预留；不要删除唯一存档 |
 | B2_START_FAILED NOT_INSTALLED | 数据卷缺少安装清单和主程序。先查看安装日志，确认安装完成后再开机 |
 | Steam 下载或校验失败 | 检查节点网络、Steam 服务和 `.philo/last-update-error.log`，停机后重试维护 |
+| SteamCMD 出现 `state is 0x402 after update job` 并进入重试 | 安装与更新流程会在临时目录刷新元数据再试一次。`.philo/last-steam-retry.log` 保存最近一次重试的两次输出尾部，每次最多 16 KiB |
 | CONFIG_RESTORE_REQUIRED | 恢复有效配置 JSON，不重置现有密码或世界 |
 | PRIVATE_STATE_REQUIRED | 检查面板恢复完成情况及节点卷权限；正常 Wings 所有者应可运行；不要盲目递归改权 |
 | 已运行但搜不到服务器 | 检查主分配、公网 IP/DNS、UDP、防火墙、NAT 和客户端游戏版本 |

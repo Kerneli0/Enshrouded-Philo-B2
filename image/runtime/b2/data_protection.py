@@ -496,6 +496,46 @@ def seed_stage(root,stage,state,target_size):
                         "target_build":proof["buildid"],"target_depot_manifest":depot,"proof":proof})
     return True
 
+def retain_steam_diagnostics(root,work,*,failed=False):
+    """Keep bounded private Steam tails before the disposable stage is retired."""
+    try:
+        attempts=sorted((work/"state").glob("steam-*.log"))
+        if failed:
+            logs=attempts+sorted((work/"metadata-state").glob("metadata-*.log"))
+            if not logs:return
+            logs=[max(logs,key=lambda p:p.stat().st_mtime_ns)]
+            filename="last-update-error.log"
+        elif len(attempts)==2:
+            logs=attempts
+            filename="last-steam-retry.log"
+        else:
+            return
+        destination=control(root)/filename
+        fd,name=tempfile.mkstemp(dir=destination.parent,prefix=".steam-diagnostic-")
+        try:
+            with os.fdopen(fd,"wb") as out:
+                limit=16*1024
+                for log in logs:
+                    try:
+                        with u.regular(log,u.MAX_LOG) as f:
+                            f.seek(max(0,os.fstat(f.fileno()).st_size-limit))
+                            tail=f.read(limit)
+                    except (OSError,u.UpdateError):
+                        if failed:raise
+                        tail=b"[SteamCMD output unavailable]"
+                    if not failed:
+                        tail=f"=== {log.name} ===\n".encode("utf-8",errors="backslashreplace")+tail+b"\n"
+                    out.write(tail)
+                out.flush()
+                os.fsync(out.fileno())
+            os.replace(name,destination)
+        finally:
+            Path(name).unlink(missing_ok=True)
+        print(f"B2_UPDATE: diagnostic retained at .philo/{filename}",flush=True)
+    except (OSError,u.UpdateError):
+        pass
+
+
 def update_game_locked(root, *, mode, validate, latch):
     need(mode in ("install","repair","auto") and validate in ("0","1"),"UPDATE_ARGS")
     recover(root)
@@ -540,28 +580,17 @@ def update_game_locked(root, *, mode, validate, latch):
         seeded=seed_stage(root,stage,state,target_size)
         if not seeded:require_space(root,target_size+u.PUBLIC_DISK_RESERVE)
         print("B2_UPDATE: downloading and verifying game assets",flush=True)
-        u.run(stage,state,latch,expected_build=target["buildid"],expected_depot=target["depot_manifest"],
-              validate=validate,kind="refresh" if seeded else "install",
-              bootstrap_archive=None if seeded else archive,bootstrap_sha=sha,public_stage=True)
+        try:
+            u.run(stage,state,latch,expected_build=target["buildid"],expected_depot=target["depot_manifest"],
+                  validate=validate,kind="refresh" if seeded else "install",
+                  bootstrap_archive=None if seeded else archive,bootstrap_sha=sha,public_stage=True)
+        finally:
+            retain_steam_diagnostics(root,work)
         proof=commit(root,work,target,latch)
         config.create_initial_config(root)
         return proof
     except (u.UpdateError,OSError,ValueError):
-        # Keep a bounded diagnostic log, not a failed multi-gigabyte download.
-        # Only Steam console output, never the game configuration or passwords.
-        try:
-            logs=sorted((work/"state").glob("steam-*.log"))+sorted((work/"metadata-state").glob("metadata-*.log"))
-            if logs:
-                newest=max(logs,key=lambda p:p.stat().st_mtime_ns)
-                with u.regular(newest,u.MAX_LOG) as f:
-                    f.seek(max(0,newest.stat().st_size-16384));tail=f.read()
-                fd,name=tempfile.mkstemp(dir=control(root),prefix=".error-")
-                try:
-                    with os.fdopen(fd,"wb") as out:out.write(tail);out.flush();os.fsync(out.fileno())
-                    os.replace(name,control(root)/"last-update-error.log")
-                finally:Path(name).unlink(missing_ok=True)
-                print("B2_UPDATE: diagnostic retained at .philo/last-update-error.log",flush=True)
-        except (OSError,u.UpdateError):pass
+        retain_steam_diagnostics(root,work,failed=True)
         raise
     finally:
         # Failed downloads never touch the live assets. If a swap began, leave
