@@ -4,7 +4,7 @@
 
 ## 构建输入
 
-Linux amd64、Docker Engine、BuildKit/buildx、Bash、Python 3。Dockerfile 固定官方 Dockerfile frontend 摘要和 Debian 13.8-slim 的 amd64 manifest 摘要。
+Linux amd64、Docker Engine、BuildKit/buildx、Bash、Python 3.11 或更新版本。A2 同时导出 OCI 与加载 Docker 镜像，需 BuildKit 和 Buildx 0.13 或更新版本。Dockerfile 固定官方 Dockerfile frontend 摘要和 Debian 13.8-slim 的 amd64 manifest 摘要。
 
 - `image/base/debian.lock.tsv` 记录最终 164 个 Debian 软件包的版本、架构及对应源码版本。其中 89 条新增或升级记录同时固定下载地址、长度和 SHA-256，来自 Debian 官方签名的 trixie、trixie-updates 与 trixie-security 索引。其余包的字节由官方基础镜像摘要固定。
 - 取件阶段用固定哈希的 Debian CA 包引导 HTTPS 验证，从官方仓库下载锁定文件。镜像站取件失败时，在锁定日期的 Debian Snapshot 查找相同文件。安装阶段关闭网络，验证包名、架构、版本、长度和摘要，以本地归档安装，并核对完整 dpkg 软件包清单。
@@ -30,3 +30,5 @@ PYTHONPATH=image:tests python3 -B -m unittest discover -s tests
 测试涵盖安装和更新事务、游戏文件校验、容量判断、存档保护和中断恢复。真实 Docker 构建及 Wings/客户端测试结果以 A2/A3 记录为准。
 
 在独立节点运行 `bash tools/a2-validate.sh ../philo-a2-evidence` 采集阶段证据。默认下载本轮专用 Trivy DB。设置 `TRIVY_CACHE_DIR` 可以使用预取 DB，要求其元数据的 `UpdatedAt` 和 `NextUpdate` 覆盖扫描开始时间。脚本将它复制到本轮的 `.trivy-cache/db/`。同轮四份漏洞报告携带独立校验信息，差异脚本拒绝混用其他轮次的报告。
+
+A2 保存实际 OCI index、manifest 和 config 字节与验证结果，核对加载镜像的 ID 和层 DiffID。Buildx 原始 `*.build.json` 仅供诊断。单项 Steam SDK 可对已有镜像执行 `bash tools/a2-sdk-check.sh <runtime-image-id>`，要求容器可连接 Valve 服务。Q4 网络限制由测试节点的出站策略施加，构建器内部探针记录实际结果。

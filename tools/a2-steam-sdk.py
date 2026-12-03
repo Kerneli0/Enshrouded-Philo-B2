@@ -19,10 +19,20 @@ def main():
         for directory in (volume, state):
             directory.mkdir(mode=0o700)
         archive = work / "steamcmd.tar.gz"
-        sha = data_protection.download_bootstrap(archive, latch)
-        target = update.query_target(
-            volume, state, latch, bootstrap_archive=archive, bootstrap_sha=sha, public_stage=True
-        )
+        print("A2 SDK phase=bootstrap", flush=True)
+        try:
+            sha = data_protection.download_bootstrap(archive, latch)
+        except (OSError, update.UpdateError) as error:
+            raise SystemExit(f"A2_SDK_BOOTSTRAP_FAILED {type(error).__name__}: {error}") from None
+        print(f"A2 SDK phase=anonymous-metadata-query bootstrap_sha256={sha}", flush=True)
+        try:
+            target = update.query_target(
+                volume, state, latch, bootstrap_archive=archive, bootstrap_sha=sha, public_stage=True
+            )
+        except update.UpdateError as error:
+            log_size = sum(log.stat().st_size for log in state.glob("metadata-*.log"))
+            raise SystemExit(f"A2_SDK_QUERY_FAILED {error} steamcmd_log_bytes={log_size}") from None
+        print(f"A2 SDK phase=copy metadata_build={target['buildid']}", flush=True)
         update.sync_sdk(volume)
         for bits in (32, 64):
             source = update.sdk_data(volume / f"steamcmd/linux{bits}/steamclient.so", bits)

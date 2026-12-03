@@ -6,6 +6,7 @@ set -euo pipefail
 for tool in docker trivy python3 git; do
     command -v "$tool" >/dev/null || { echo "A2 requires $tool" >&2; exit 127; }
 done
+python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else "A2 requires Python 3.11 or later")'
 [[ $(uname -s) == Linux && $(uname -m) == x86_64 ]] || { echo "A2 requires Linux amd64" >&2; exit 2; }
 case "$(docker info --format '{{.OSType}}/{{.Architecture}}')" in
     linux/x86_64|linux/amd64) ;;
@@ -32,15 +33,39 @@ if [[ -n ${A2_BUILDER_NETWORK:-} ]]; then
     builder_options+=(--driver-opt "network=$A2_BUILDER_NETWORK")
 fi
 docker buildx create --name "$builder" --driver docker-container "${builder_options[@]}"
-trap 'docker buildx rm "$builder" >/dev/null' EXIT
+phase=builder-bootstrap
+cleanup() {
+    result=$?
+    trap - EXIT
+    if ! docker buildx rm "$builder" > "$evidence/builder-cleanup.log" 2>&1; then
+        printf 'Builder cleanup failed for %s\n' "$builder" >&2
+        if [[ $result -eq 0 ]]; then result=1; fi
+    fi
+    printf '%s\n' "$phase" > "$evidence/a2-last-phase.txt"
+    (
+        cd "$evidence"
+        find . -path './.trivy-cache' -prune -o -type f ! -name SHA256SUMS -print0 |
+            sort -z | xargs -0 -r sha256sum > SHA256SUMS
+    ) || result=1
+    if [[ $result -eq 0 ]]; then
+        echo "PHILO_A2_EVIDENCE_READY $evidence"
+    else
+        printf 'PHILO_A2_EVIDENCE_INCOMPLETE phase=%s directory=%s\n' "$phase" "$evidence" >&2
+    fi
+    exit "$result"
+}
+trap cleanup EXIT
 docker buildx inspect "$builder" --bootstrap > "$evidence/buildkit.txt"
 docker buildx du --builder "$builder" > "$evidence/initial-cache.txt"
 export BUILDX_BUILDER="$builder"
+phase=q4-network
 docker buildx build --platform linux/amd64 --target a2-network-check --output type=cacheonly image \
     2>&1 | tee "$evidence/q4-build-network.log"
 grep -Fq 'PHILO_A2_UPSTREAM_PROBES_PASS' "$evidence/q4-build-network.log"
 
+sdk_failed=0
 for group in control candidate; do
+    phase="$group-build"
     args=()
     tag=v1.1.0-rc1
     if [[ $group == control ]]; then
@@ -50,26 +75,28 @@ for group in control candidate; do
     metadata="$evidence/$group-build-metadata"
     mkdir "$metadata"
     PHILO_BUILD_METADATA_DIR="$metadata" bash build-check.sh "${args[@]}" 2>&1 | tee "$evidence/$group-build.log"
-    docker run --rm --read-only --tmpfs /home/container:rw,exec,nosuid,mode=1777,size=2g \
-        --tmpfs /tmp:rw,exec,nosuid,mode=1777,size=256m --entrypoint /usr/bin/python3 -i \
-        "local/philo-b2:$tag" -I -B - < tools/a2-steam-sdk.py 2>&1 | tee "$evidence/$group-steam-sdk.log"
     for role in runtime installer; do
         repository=local/philo-b2
         if [[ $role == installer ]]; then repository+=-installer; fi
         docker image inspect --format '{{.Id}}' "$repository:$tag" > "$evidence/$group-$role.image-id"
         docker image inspect --format '{{json .RootFS.Layers}}' "$repository:$tag" > "$evidence/$group-$role.diffids.json"
-        python3 -I -B - "$metadata/$role.build.json" "$evidence/$group-$role.image-id" <<'PY'
-import json, pathlib, re, sys
-metadata, identity = (pathlib.Path(s) for s in sys.argv[1:])
-data = json.loads(metadata.read_text())
-if not re.fullmatch(r"sha256:[0-9a-f]{64}", data.get("containerimage.digest", "")):
-    raise SystemExit("Missing Buildx manifest digest")
-if data.get("containerimage.config.digest") != identity.read_text().strip():
-    raise SystemExit("Buildx config digest differs from the loaded image")
+        python3 -I -B - "$metadata/$role.identity.json" "$evidence/$group-$role.image-id" <<'PY'
+import json, pathlib, sys
+identity, observed = (pathlib.Path(s) for s in sys.argv[1:])
+if json.loads(identity.read_text())["image_id"] != observed.read_text().strip():
+    raise SystemExit("Loaded image changed after OCI verification")
 PY
     done
+    phase="$group-steam-sdk"
+    if ! bash tools/a2-sdk-check.sh "$(cat "$evidence/$group-runtime.image-id")" \
+        2>&1 | tee "$evidence/$group-steam-sdk.log"; then
+        sdk_failed=1
+    elif ! grep -q '^PHILO_A2_STEAM_SDK_PASS ' "$evidence/$group-steam-sdk.log"; then
+        sdk_failed=1
+    fi
 done
 
+phase=scan
 cache="$evidence/.trivy-cache"
 if [[ -n ${TRIVY_CACHE_DIR:-} ]]; then
     source_db="$TRIVY_CACHE_DIR/db"
@@ -122,9 +149,8 @@ done
 [[ $(sha256sum "$cache/db/trivy.db" | cut -d' ' -f1) == "$(cat "$evidence/trivy-db.sha256")" ]]
 cmp "$cache/db/metadata.json" "$evidence/trivy-db-metadata.json"
 python3 -I -B tools/a2-security-diff.py "$evidence" | tee "$evidence/security-summary.txt"
-(
-    cd "$evidence"
-    find . -path './.trivy-cache' -prune -o -type f ! -name SHA256SUMS -print0 |
-        sort -z | xargs -0 -r sha256sum > SHA256SUMS
-)
-echo "PHILO_A2_EVIDENCE_READY $evidence"
+if (( sdk_failed )); then
+    phase=steam-sdk
+    exit 1
+fi
+phase=collected

@@ -37,21 +37,33 @@ for p in sorted(root.rglob("*")):
 print(h.hexdigest())
 PY
 )
-build() {
+build() (
     local target="$1" tag="$2"
     local command=(docker buildx build --load --platform linux/amd64 --provenance=false --sbom=false --target "$target"
         --build-arg "B2_SOURCE_SHA=$source_sha" --build-arg "B2_VERSION=$version"
         --build-arg "B2_PROTON_VERSION=$proton"
         --tag "$tag")
     if [[ -n ${PHILO_BUILD_METADATA_DIR:-} ]]; then
-        command+=(--metadata-file "$PHILO_BUILD_METADATA_DIR/$target.build.json")
+        local scratch
+        if $dry_run; then
+            scratch=/tmp/philo-a2-preview
+        else
+            scratch=$(mktemp -d)
+            trap 'rm -rf -- "$scratch"' EXIT
+        fi
+        command+=(--metadata-file "$PHILO_BUILD_METADATA_DIR/$target.build.json"
+            --output "type=oci,dest=$scratch/image.tar")
     fi
     command+=("$root/image")
     if $dry_run; then
         printf '%q ' "${command[@]}"; printf '\n'
     else
         DOCKER_BUILDKIT=1 "${command[@]}"
+        if [[ -n ${PHILO_BUILD_METADATA_DIR:-} ]]; then
+            docker image inspect "$tag" | python3 -I -B "$root/tools/a2-oci-evidence.py" \
+                "$scratch/image.tar" "$PHILO_BUILD_METADATA_DIR/$target"
+        fi
     fi
-}
+)
 build runtime "local/philo-b2:$version"
 build installer "local/philo-b2-installer:$version"
