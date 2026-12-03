@@ -4,7 +4,7 @@
 
 ## 1. 日常电源操作
 
-在「控制台」使用开机、停止、重启。停止时等待游戏输出正常退出和进程排空，避免使用强制终止。运行镜像对启动、停止、进程清理设有超时；Wings 自身的更短强停限制优先。当前游戏就绪标识为 `B2_READY: HostOnline`。退出日志中的 `SAVE_UNVERIFIED` 表示程序没有独立确认本次保存完成，不表示保存损坏；重要操作后宜实际核对存档。不要仅凭运行状态判断所有游戏数据完整。
+在「控制台」使用开机、停止、重启。停止时等待游戏输出正常退出和进程排空，避免使用强制终止。运行镜像对启动、停止、进程清理设有超时，Wings 自身的更短强停限制优先。游戏就绪标识为 `B2_READY: HostOnline`。R5 的 `B2_LIFECYCLE_END` 记录进程退出结果，`save=SAVE_STATUS_UNSPECIFIED` 提示保存状态应通过世界文件与重新加载核对。
 
 ## 2. 启动项及角色密码
 
@@ -95,13 +95,14 @@ Panel 备份包含服务器数据文件，不包含 Panel 数据库里的启动�
 |---|---|
 | 镜像拉取失败 | 检查正式版本 runtime/installer 标签、节点 DNS/网络、Registry 是否公开、镜像架构 |
 | B2_START_FAILED DISK_HEADROOM | 检查实例配额及宿主真实可用空间，更新/备份预留；不要删除唯一存档 |
+| B2_START_FAILED NOT_INSTALLED | 数据卷缺少安装清单和主程序。先查看安装日志，确认安装完成后再开机 |
 | Steam 下载或校验失败 | 检查节点网络、Steam 服务和 `.philo/last-update-error.log`，停机后重试维护 |
 | CONFIG_RESTORE_REQUIRED | 恢复有效配置 JSON，不重置现有密码或世界 |
 | PRIVATE_STATE_REQUIRED | 检查面板恢复完成情况及节点卷权限；正常 Wings 所有者应可运行；不要盲目递归改权 |
 | 已运行但搜不到服务器 | 检查主分配、公网 IP/DNS、UDP、防火墙、NAT 和客户端游戏版本 |
 | 计划不执行 | 检查激活状态、任务、电源操作、cron 和队列 worker；调度锁问题属面板基础设施 |
 | 备份卡住 | 检查宿主备份目录剩余容量、Wings 日志、失败任务状态；仅删除确认无效的备份 |
-| SAVE_UNVERIFIED | 查看退出码、排空和游戏原始保存日志；通过实际恢复/联机核对重要数据 |
+| SAVE_STATUS_UNSPECIFIED 或旧版 SAVE_UNVERIFIED | 查看结束行的退出码及进程排空，核对原始保存日志和世界重载结果 |
 | 频繁崩溃 | 查看 B2_START_FAILED、B2_UPDATE、[PROTON]、Wings 状态与资源、OOM；保留脱敏证据 |
 
 原始游戏日志位于原生 logDirectory（默认 logs）；运行转发支持可观察的日志轮转和截断，但高频覆盖/超大 backlog 情况不保证完整转发。不要将整个服务器数据目录当作故障反馈附件。

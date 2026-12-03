@@ -27,13 +27,21 @@ verify() {
     test "${actual%% *}" = "$checksum"
 }
 
-if [ "$mode" = fetch ] && ! [ -e "$path" ] && ! [ -L "$path" ]; then
+if ! [ -e "$path" ] && ! [ -L "$path" ]; then
+    if [ "$mode" = verify ]; then
+        printf 'Missing %s. Prepare the locked archives before enabling the Q4 GitHub block, or use an existing PHILO_PROTON_DIR.\n' "$path" >&2
+        exit 1
+    fi
     mkdir -p -- "$directory"
     temporary=$(mktemp -- "$directory/.$archive.XXXXXXXX")
     trap 'rm -f -- "$temporary"' EXIT
     trap 'exit 1' HUP INT TERM
     curl -q -fsSL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 20 \
-        "https://github.com/GloriousEggroll/proton-ge-custom/releases/download/$release/$archive" -o "$temporary"
+        "https://github.com/GloriousEggroll/proton-ge-custom/releases/download/$release/$archive" -o "$temporary" || {
+        result=$?
+        printf 'Download failed for %s. Prepare the locked archives before enabling the Q4 GitHub block.\n' "$archive" >&2
+        exit "$result"
+    }
     if ! verify "$temporary"; then
         printf 'Proton SHA-512 mismatch for %s\n' "$archive" >&2
         exit 1

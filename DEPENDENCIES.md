@@ -39,8 +39,8 @@ PHILO_PROTON_DIR=../proton-inputs A2_Q4_POLICY_LOG=/path/to/transparent-proxy.lo
     bash tools/a2-validate.sh ../philo-a2-evidence
 ```
 
-为测试构建器的实际出网配置 Q4 策略。屏蔽 `ghcr.io`、`github.com`、`codeload.github.com`，允许 Docker Hub、Debian 与 Debian Snapshot。Steam SDK 需要 Valve 出网。若整个 VM 屏蔽 GHCR，提前载入锁定的 v1.0.2 对照双镜像。Q4 在同一 BuildKit worker 探测原镜像和原 Git、归档地址，核对节点策略日志中本轮新增的 `UTC时间 DENY dst=目标IP:443 host=域名` 记录。日志须匹配探针的 TLS ClientHello、目的地址和时间窗。R3 实机的 SNI 策略日志兼容此格式。沿用基础镜像的证书信任库。
+为测试构建器的实际出网配置 Q4 策略。先备齐 Proton 归档，再屏蔽 `ghcr.io`、`github.com`、`codeload.github.com`。允许 Docker Hub、Debian 与 Debian Snapshot。Steam SDK 需要 Valve 出网。若整个 VM 屏蔽 GHCR，提前载入锁定的 v1.0.2 对照双镜像。Q4 在同一 BuildKit worker 探测原镜像和原 Git、归档地址，核对节点策略日志中本轮新增的 `UTC时间 DENY dst=目标IP:443 host=域名` 记录。日志须匹配探针的 TLS ClientHello、目的地址和时间窗。实际验收由独立节点操作者提供并留存策略来源和原始日志。沿用基础镜像的证书信任库。
 
-A2 使用 Trivy 0.77.0，默认下载本轮专用 DB。设置 `TRIVY_CACHE_DIR` 可以使用预取 DB，元数据须满足 `UpdatedAt ≤ 扫描开始时刻 < NextUpdate`。脚本将 DB 复制到本轮 `.trivy-cache/db/`。同轮六份漏洞报告覆盖正式基线、默认候选和裁剪候选的 runtime 与 installer，并保留同库校验信息。默认候选及裁剪候选分别生成双 SBOM 和漏洞差异。
+A2 使用 Trivy 0.77.0，默认下载本轮专用 DB。设置 `TRIVY_CACHE_DIR` 可以使用预取 DB，元数据须满足 `UpdatedAt ≤ 扫描开始时刻 < NextUpdate`。脚本将 DB 复制到本轮 `.trivy-cache/db/`。同轮六份漏洞报告覆盖正式基线、默认候选和裁剪候选的 runtime 与 installer，并保留同库校验信息。默认候选及裁剪候选分别生成双 SBOM 和漏洞差异。差异表中 `package_not_in_inventory` 表示包已从候选清单移除。`baseline_severity` 记录原严重度，此时 `severity`（候选严重度）留空。两套候选及 11-9 对照镜像共记录六份按 image ID 采集的 Proton 组件清单。
 
 A2 保存 OCI index、manifest 与 config 的原始字节，核对 Docker 加载后的镜像 ID 和层 DiffID。Buildx 的 `*.build.json` 用于诊断。运行 `bash tools/a2-sdk-check.sh <runtime-image-id>` 可单次验证 Steam SDK。正式取证遇到 `APP_INFO_ROOT` 会在同一镜像 ID 上启动干净容器复测，最多追加两次，每次保留日志与退出码。

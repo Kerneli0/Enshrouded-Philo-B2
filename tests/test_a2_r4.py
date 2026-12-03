@@ -187,6 +187,22 @@ esac
 
 
 class BuildInputTests(ShellTests):
+    def test_missing_archive_explains_preparation_before_q4(self):
+        result=self.call("image/base/proton-archive.sh","verify",
+                         ROOT/"image/base/proton.lock.tsv","11-16",self.work)
+        self.assertNotEqual(result.returncode,0)
+        self.assertIn("GE-Proton11-16-x86_64.tar.gz",result.stderr)
+        self.assertIn("before enabling the Q4 GitHub block",result.stderr)
+
+    def test_failed_fetch_keeps_curl_status_and_explains_q4_order(self):
+        self.executable("curl","#!/bin/sh\nexit 28\n")
+        destination=self.work/"archives"
+        result=self.call("image/base/proton-archive.sh","fetch",
+                         ROOT/"image/base/proton.lock.tsv","11-16",destination)
+        self.assertEqual(result.returncode,28)
+        self.assertIn("before enabling the Q4 GitHub block",result.stderr)
+        self.assertEqual(list(destination.iterdir()),[])
+
     def test_prepared_archive_must_match_the_lock(self):
         archive = self.work / "GE-Proton11-16-x86_64.tar.gz"
         archive.write_bytes(b"locked original")

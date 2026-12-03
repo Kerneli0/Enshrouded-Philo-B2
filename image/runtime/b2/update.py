@@ -331,9 +331,14 @@ def sdk_data(path,bits):
 
 def inspect_install(volume,*,expected_build=None,match_source=True,expected_depot=None):
     need(real_dir(volume),"VOLUME_PATH")
-    raw=read(volume/"steamapps/appmanifest_2278520.acf",4*1024**2)
+    steamapps=volume/"steamapps"
+    manifest=steamapps/f"appmanifest_{APP}.acf"
+    executable=volume/"enshrouded_server.exe"
+    need(absent(steamapps) or real_dir(steamapps),"UNSAFE_PARENT")
+    need(not (absent(manifest) and absent(executable)),"NOT_INSTALLED")
+    raw=read(manifest,4*1024**2)
     result={"buildid":check_manifest(raw,expected_build,expected_depot),"manifest_sha256":hashlib.sha256(raw).hexdigest(),
-            "exe_sha256":check_pe(volume/"enshrouded_server.exe")}
+            "exe_sha256":check_pe(executable)}
     for bits in (32,64):
         data=sdk_data(volume/f".steam/sdk{bits}/steamclient.so",bits)
         if match_source:need(data==sdk_data(volume/f"steamcmd/linux{bits}/steamclient.so",bits),"SDK_SOURCE_MISMATCH")
@@ -434,7 +439,8 @@ def log_result(log):
     errors=[line.strip() for line in lines if re.search(r"ERROR!",line,re.I)]
     transient={f"ERROR! Failed to install app '{APP}' (Missing configuration)",
                f"ERROR! Failed to install app '{APP}' (No Connection)",
-               f"ERROR! Failed to install app '{APP}' (Connection Timeout)"}
+               f"ERROR! Failed to install app '{APP}' (Connection Timeout)",
+               f"Error! App '{APP}' state is 0x402 after update job."}
     return good and not errors, bool(errors) and not good and all(e in transient for e in errors)
 
 def world_free(volume):
@@ -514,9 +520,10 @@ def run(volume,state_dir,latch,*,expected_build,validate,kind,runner=None,
                 good,retry=log_result(log)
                 if r.code==0 and good:break
                 need(attempt==1 and retry,"STEAMCMD_FAILED")
+                print("B2_UPDATE: retrying SteamCMD with fresh metadata (attempt 2/2)",flush=True)
                 end=time.monotonic()+retry_delay
-                while time.monotonic()<end:
-                    need(not latch.requested,"UPDATE_CANCELLED");time.sleep(min(.05,end-time.monotonic()))
+                while (remaining:=end-time.monotonic())>0:
+                    need(not latch.requested,"UPDATE_CANCELLED");time.sleep(min(.05,remaining))
             need(not latch.requested,"UPDATE_CANCELLED")
             # Validate the current manifest/exe before SDK target mutation.
             check_manifest(read(volume/"steamapps/appmanifest_2278520.acf",4*1024**2),expected_build,expected_depot)

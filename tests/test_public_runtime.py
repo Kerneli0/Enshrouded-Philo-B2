@@ -242,7 +242,18 @@ class PublicRuntime(unittest.TestCase):
 
     def test_uninstalled_asset_refused_before_launch(self):
         rc,game=self.exercise()
-        self.assertNotEqual(rc,0);game.assert_not_called()
+        self.assertEqual(rc,78)
+        self.assertIn("B2_START_FAILED NOT_INSTALLED",self.lines)
+        game.assert_not_called()
+
+    def test_unsafe_manifest_parent_is_distinct_from_uninstalled(self):
+        outside=self.root/"unsafe-target";outside.mkdir()
+        (self.root/"steamapps").symlink_to(outside,target_is_directory=True)
+        rc,game=self.exercise()
+        self.assertEqual(rc,78)
+        self.assertIn("B2_START_FAILED UNSAFE_PARENT",self.lines)
+        game.assert_not_called()
+
     def test_auto_update_and_stop_before_game(self):
         installed(self.root)
         self.env.update(AUTO_UPDATE="1",VALIDATE="1")

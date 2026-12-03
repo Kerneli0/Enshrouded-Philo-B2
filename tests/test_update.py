@@ -196,6 +196,36 @@ class UpdateTests(unittest.TestCase):
         logs=sorted(self.state.glob("steam-*-*.log"))
         self.assertEqual(logs[0].read_bytes(),first)
 
+    def test_observed_0x402_retries_with_fresh_metadata_and_validates_install(self):
+        calls=[]
+        first=b"Error! App '2278520' state is 0x402 after update job.\n"
+        def runner(argv,log,latch,timeout,cwd):
+            calls.append(argv)
+            if len(calls)==1:
+                log.write_bytes(first)
+                return u.ProcessResult(1,"EXITED")
+            installed(cwd)
+            return success(log)
+        proof=self.run_update(runner=runner,expected_depot="123")
+        self.assertEqual(len(calls),2)
+        self.assertIn("+app_info_update",calls[1])
+        self.assertEqual(proof["buildid"],BUILD)
+        self.assertEqual(self.state_value(),"READY")
+        self.assertFalse((self.state/u.PENDING).exists())
+        self.assertEqual(sorted(self.state.glob("steam-*.log"))[0].read_bytes(),first)
+
+    def test_repeated_0x402_is_bounded_and_preserves_pending(self):
+        calls=[]
+        def runner(argv,log,latch,timeout,cwd):
+            calls.append(argv)
+            log.write_bytes(b"Error! App '2278520' state is 0x402 after update job.\n")
+            return u.ProcessResult(1,"EXITED")
+        with self.assertRaisesRegex(u.UpdateError,"^STEAMCMD_FAILED$"):
+            self.run_update(runner=runner)
+        self.assertEqual(len(calls),2)
+        self.assertEqual(self.state_value(),"UNKNOWN")
+        self.assertTrue((self.state/u.PENDING).exists())
+
     def test_ansi_error_with_success_cannot_be_authorized(self):
         def runner(argv,log,latch,timeout,cwd):
             installed(self.vol)
@@ -211,6 +241,10 @@ class UpdateTests(unittest.TestCase):
             b"\x1b[31;1mERROR! Failed to install app '2278520' (Disk write failure)\x1b[0m",
             b"\x1b[0mERROR! Failed to install app '2278520' (Missing configuration)\n\x1b[31mERROR! other",
             b"\x1b[2JERROR! Failed to install app '2278520' (Missing configuration)",
+            b"Error! App '1234' state is 0x402 after update job.",
+            b"Error! App '2278520' state is 0x406 after update job.",
+            b"Error! App '2278520' state is 0x402 after update job.\nERROR! Disk write failure",
+            b"Success! App '2278520' fully installed.\nError! App '2278520' state is 0x402 after update job.",
         ):
             with self.subTest(error=error):
                 log=self.root/"classify.log";log.write_bytes(error+b"\n")

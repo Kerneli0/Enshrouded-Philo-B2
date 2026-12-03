@@ -14,7 +14,7 @@ case "$(docker info --format '{{.OSType}}/{{.Architecture}}')" in
 esac
 : "${PHILO_PROTON_DIR:?Set PHILO_PROTON_DIR to the directory with both verified GE-Proton archives}"
 : "${A2_Q4_POLICY_LOG:?Set A2_Q4_POLICY_LOG to a readable Q4 deny log from the node}"
-PHILO_PROTON_DIR=$(cd -- "$PHILO_PROTON_DIR" && pwd -P)
+PHILO_PROTON_DIR=$(realpath -m -- "$PHILO_PROTON_DIR")
 A2_Q4_POLICY_LOG=$(realpath -- "$A2_Q4_POLICY_LOG")
 [[ -f $A2_Q4_POLICY_LOG && -r $A2_Q4_POLICY_LOG ]] || { echo "A2 needs a readable Q4 deny log" >&2; exit 2; }
 export PHILO_PROTON_DIR PHILO_Q4_DIRECT_EGRESS=1
@@ -59,10 +59,12 @@ docker version > "$evidence/docker-version.txt"
 docker buildx version > "$evidence/buildx-version.txt"
 trivy --config '' --version > "$evidence/trivy-version.txt"
 grep -Fxq 'Version: 0.77.0' "$evidence/trivy-version.txt"
-PYTHONPATH=image:tests python3 -B -m unittest discover -s tests 2>&1 | tee "$evidence/regression.log"
+phase=proton-inputs
 for proton in 11-9 11-16; do
     sh image/base/proton-archive.sh verify image/base/proton.lock.tsv "$proton" "$PHILO_PROTON_DIR" || exit $?
 done | tee "$evidence/proton-inputs.log"
+phase=regression
+PYTHONPATH=image:tests python3 -B -m unittest discover -s tests 2>&1 | tee "$evidence/regression.log"
 
 # Resolve the comparison images before the expensive builds. On the Q4 VM with
 # a host-wide GHCR deny, load these exact images before applying that policy.
@@ -139,6 +141,9 @@ identity, observed = (pathlib.Path(s) for s in sys.argv[1:])
 if json.loads(identity.read_text())["image_id"] != observed.read_text().strip():
     raise SystemExit("Loaded image changed after OCI verification")
 PY
+        image_id=$(cat "$evidence/$group-$role.image-id")
+        docker run --rm --read-only --network none --entrypoint /usr/bin/python3 -i "$image_id" -I -B - \
+            < tools/a2-proton-inventory.py > "$evidence/$group-$role.proton.json"
     done
     phase="$group-steam-sdk"
     if ! bash tools/a2-sdk-check.sh "$(cat "$evidence/$group-runtime.image-id")" "$evidence/$group-sdk-attempts" \
@@ -182,8 +187,6 @@ for role in runtime installer; do
         "${scan[@]}" --image-src docker --format json --output "$evidence/$group-$role.vuln.json" "$image_id"
         python3 -I -B tools/a2-security-diff.py --stamp "$evidence/$group-$role.vuln.json"
         "${scan[@]}" --image-src docker --format cyclonedx --output "$evidence/$group-$role.cdx.json" "$image_id"
-        docker run --rm --read-only --network none --entrypoint /usr/bin/python3 -i "$image_id" -I -B - \
-            < tools/a2-proton-inventory.py > "$evidence/$group-$role.proton.json"
     done
 done
 [[ $(sha256sum "$cache/db/trivy.db" | cut -d' ' -f1) == "$(cat "$evidence/trivy-db.sha256")" ]]
