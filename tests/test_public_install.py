@@ -91,6 +91,21 @@ class PublicInstallTests(unittest.TestCase):
             self.assertEqual(os.readlink(alias),"steamclient.so")
             self.assertTrue((alias.parent/"steamclient.so").is_file())
 
+    def test_legacy_sdk_tree_missing_from_former_paths_is_preserved(self):
+        self.update()
+        self.add_legacy_sdk_aliases()
+        inventory_path = self.root/".philo/assets.json"
+        inventory = d.json_read(inventory_path)
+        inventory["paths"] = [name for name in inventory["paths"] if not name.startswith(".steam/sdk64")]
+        d.json_write(inventory_path,inventory)
+        self.target = {"buildid": BUILD+1, "depot_manifest": "123"}
+
+        self.assertEqual(self.update(mode="auto",validate="1")["buildid"],BUILD+1)
+        self.assertFalse((self.root/".philo/work").exists())
+        alias, = (self.root/".philo/recovered-assets").glob("*/.steam/sdk64/steamservice.so")
+        self.assertEqual(os.readlink(alias),"steamclient.so")
+        self.assertTrue((alias.parent/"steamclient.so").is_file())
+
     def test_sdk_links_outside_the_legacy_shape_still_abort_the_update(self):
         self.update()
         old = u.inspect_install(self.root)
@@ -124,6 +139,34 @@ class PublicInstallTests(unittest.TestCase):
                 with self.assertRaisesRegex(u.UpdateError,"^UNSAFE_CONFIG_PATH$"):
                     self.update(mode="auto",validate="1")
                 self.assertEqual(len(self.calls),1)
+
+    def test_case_equivalent_existing_world_is_saved_in_the_protection_archive(self):
+        self.update()
+        path = self.root/"enshrouded_server.json"
+        data = json.loads(path.read_text())
+        data["saveDirectory"] = "./existingworld/subworld"
+        path.write_text(json.dumps(data))
+        write(self.root/"ExistingWorld/SubWorld/world0.ksd",b"existing-world")
+
+        self.assertEqual(self.update(mode="auto",validate="1")["buildid"],BUILD)
+        with tarfile.open(next((self.root/".philo/backups").glob("*.tar.gz"))) as archive:
+            self.assertEqual(archive.extractfile("ExistingWorld/SubWorld/world0.ksd").read(),b"existing-world")
+
+    def test_ambiguous_or_linked_case_equivalent_world_is_rejected(self):
+        self.update()
+        path = self.root/"enshrouded_server.json"
+        data = json.loads(path.read_text())
+        data["saveDirectory"] = "./existingworld"
+        path.write_text(json.dumps(data))
+        (self.root/"ExistingWorld").symlink_to("savegame")
+        with self.assertRaisesRegex(u.UpdateError,"^UNSAFE_CONFIG_PATH$"):
+            self.update(mode="auto",validate="1")
+        (self.root/"ExistingWorld").unlink()
+        (self.root/"ExistingWorld").mkdir()
+        (self.root/"existingworld").mkdir()
+        with self.assertRaisesRegex(u.UpdateError,"^UNSAFE_CONFIG_PATH$"):
+            self.update(mode="auto",validate="1")
+        self.assertEqual(len(self.calls),1)
 
     def test_fresh_and_same_build_noop(self):
         self.assertEqual(self.update()["buildid"],BUILD)

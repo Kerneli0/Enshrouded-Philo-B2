@@ -202,6 +202,15 @@ class PublicRuntime(unittest.TestCase):
         self.assertEqual(json.loads((self.root/"enshrouded_server.json").read_text())["queryPort"],28601)
         self.assertIn("B2_INSTALL_OK BUILD_ID="+str(BUILD+5),self.lines)
         self.assertNotIn("B2_READY: HostOnline",self.lines) # real lifecycle alone may report online
+
+    def test_internal_proton_prefix_keeps_the_exact_linux_path(self):
+        old = self.root/".steam/CompatData/2278520"
+        old.mkdir(parents=True)
+        (old/"keep").write_text("old prefix")
+        self.module().runtime_ready.prepare_prefix(self.root)
+        self.assertTrue((self.root/".steam/compatdata/2278520").is_dir())
+        self.assertEqual((old/"keep").read_text(),"old prefix")
+
     def test_native_restored_state_mode_750_starts_and_preserves_data(self):
         installed(self.root)
         config.create_initial_config(self.root)

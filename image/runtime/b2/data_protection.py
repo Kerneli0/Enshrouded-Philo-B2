@@ -132,13 +132,15 @@ def inventory(root, names, *, legacy_sdks=False):
 
 def backup_world(root):
     """Archive config and both default/custom world paths, then read back each file."""
-    paths = protected_paths(root)
+    protected_paths(root)
     cfg = root/"enshrouded_server.json"
-    if exists(cfg):
-        data = config.strict(config.read_config(cfg)[0])
-        paths = [root/"savegame", config.safe_dir(root,data.get("saveDirectory","./savegame"))]
-    else:
-        paths = [root/"savegame"]
+    try:
+        paths = [config.safe_dir(root,"./savegame",case_insensitive=True)]
+        if exists(cfg):
+            data = config.strict(config.read_config(cfg)[0])
+            paths.append(config.safe_dir(root,data.get("saveDirectory","./savegame"),case_insensitive=True))
+    except config.ConfigError:
+        raise u.UpdateError("UNSAFE_CONFIG_PATH") from None
     paths = sorted(set(p for p in [cfg,*paths] if exists(p)))
     paths = [p for p in paths if not any(q != p and p.is_relative_to(q) for q in paths)]
     if not paths:return None
@@ -369,7 +371,7 @@ def finish(root,work,journal):
             if exists(src):
                 need(u.real_dir(src.parent),"RECOVERY_PARENT")
                 # Entries were enumerated before the swap; validate again on replay.
-                for _ in sweep(src):pass
+                for _ in sweep(src,legacy_sdk=name.as_posix() in SDK):pass
                 move(src,dst)
             else:need(exists(dst),"RECOVERY_REQUIRED")
         print("B2_UPDATE: untracked or retired assets retained in .philo/recovered-assets",flush=True)

@@ -32,7 +32,7 @@ case "$(docker info --format '{{.OSType}}/{{.Architecture}}')" in
     linux/x86_64|linux/amd64) ;;
     *) echo "A2 requires a Linux amd64 Docker daemon" >&2; exit 2 ;;
 esac
-: "${PHILO_PROTON_DIR:?Set PHILO_PROTON_DIR to the directory with both verified GE-Proton archives}"
+: "${PHILO_PROTON_DIR:?Set PHILO_PROTON_DIR to the directory with the verified GE-Proton archives for this run}"
 : "${A2_Q4_POLICY_LOG:?Set A2_Q4_POLICY_LOG to a readable Q4 deny log from the node}"
 PHILO_PROTON_DIR=$(realpath -m -- "$PHILO_PROTON_DIR")
 A2_Q4_POLICY_LOG=$(realpath -- "$A2_Q4_POLICY_LOG")
