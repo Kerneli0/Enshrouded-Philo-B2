@@ -6,20 +6,27 @@ command -v docker >/dev/null || { echo "Docker Engine is required for the actual
 command -v python3 >/dev/null
 version=v1.1.0-rc1
 proton=11-16
-if [[ $# -eq 1 && $1 == --proton=11-9 ]]; then
+debian_lock=image/base/debian.lock.tsv
+for option in "$@"; do
+    case "$option" in
+        --proton=11-9) proton=11-9 ;;
+        --no-winbind) debian_lock=image/base/debian-no-winbind.lock.tsv ;;
+        *) echo "Usage: $0 [--proton=11-9] [--no-winbind]" >&2; exit 2 ;;
+    esac
+done
+if [[ $proton == 11-9 ]]; then
     version+=-proton11-9
-    proton=11-9
-elif [[ $# -ne 0 ]]; then
-    echo "Usage: $0 [--proton=11-9]" >&2
-    exit 2
+fi
+if [[ $debian_lock == image/base/debian-no-winbind.lock.tsv ]]; then
+    version+=-no-winbind
 fi
 bash ./build.sh "$@"
-python3 -I -B - "$version" "$proton" <<'PY'
+python3 -I -B - "$version" "$proton" "$debian_lock" <<'PY'
 import csv, json, pathlib, re, subprocess, sys, time
-version, proton=sys.argv[1:]
+version, proton, debian_lock=sys.argv[1:]
 runtime="local/philo-b2:"+version
 installer="local/philo-b2-installer:"+version
-with pathlib.Path("image/base/debian.lock.tsv").open() as lock:
+with pathlib.Path(debian_lock).open() as lock:
     inventory=sorted([row["package"],row["arch"],row["version"]] for row in csv.DictReader(lock,delimiter="\t"))
 smoke=r"""
 import ctypes, json, os, pathlib, struct, subprocess, sys

@@ -1,17 +1,18 @@
 # 构建与依赖说明
 
-本页适用于 Philo-B2 v1.1.0 RC1 开发候选。正式 v1.0.2 的构建说明保存在对应发行标签。
+适用于 Philo-B2 v1.1.0 RC1。正式 v1.0.2 的构建说明随该版本发行标签保存。
 
 ## 构建输入
 
-Linux amd64、Docker Engine、BuildKit/buildx、Bash、Python 3.11 或更新版本。A2 同时导出 OCI 与加载 Docker 镜像，需 BuildKit 和 Buildx 0.13 或更新版本。Dockerfile 固定官方 Dockerfile frontend 摘要和 Debian 13.8-slim 的 amd64 manifest 摘要。
+Linux amd64、Docker Engine、BuildKit/buildx、Bash、Python 3.11 或更新版本。在构建客户端获取 Proton 归档需 curl。A2 使用 BuildKit 和 Buildx 0.13 或更新版本及独立的 `docker-container` 构建器。普通 `docker` 驱动搭配经典镜像存储无法使用 OCI exporter。A2 在启动阶段记录构建器缓存，再用小镜像实测 OCI 导出与 Docker 加载。Dockerfile 固定官方 Dockerfile frontend 摘要及 Debian 13.8-slim 的 amd64 manifest 摘要。
 
-- `image/base/debian.lock.tsv` 记录最终 164 个 Debian 软件包的版本、架构及对应源码版本。其中 89 条新增或升级记录同时固定下载地址、长度和 SHA-256，来自 Debian 官方签名的 trixie、trixie-updates 与 trixie-security 索引。其余包的字节由官方基础镜像摘要固定。
+- `image/base/debian.lock.tsv` 记录最终 164 个 Debian 软件包的版本、架构及对应源码版本。其中 89 条新增或升级记录固定下载地址、长度和 SHA-256，来自 Debian 官方签名的 trixie、trixie-updates 与 trixie-security 索引。其余包由官方基础镜像摘要固定。
 - 取件阶段用固定哈希的 Debian CA 包引导 HTTPS 验证，从官方仓库下载锁定文件。镜像站取件失败时，在锁定日期的 Debian Snapshot 查找相同文件。安装阶段关闭网络，验证包名、架构、版本、长度和摘要，以本地归档安装，并核对完整 dpkg 软件包清单。
-- `image/base/proton.lock.tsv` 固定 GE-Proton11-16 和 GE-Proton11-9 的源码提交及 x86_64 归档哈希。构建时从官方发行下载归档，验证哈希，应用保留 Steam 接口的 lsteamclient 兼容调整并验证 Python 语法。保留原始发行和源码许可证。
-- SteamCMD 和 Windows 专用服务器 App 2278520 仍由安装流程通过官方渠道取得。安装流程记录实际游戏 build，下载的 SteamCMD bootstrap 在传递给解包步骤时校验当次 SHA-256。
+- `image/base/proton.lock.tsv` 固定 GE-Proton11-16 和 GE-Proton11-9 的源码提交及 x86_64 归档 SHA-512。`build.sh` 在客户端取得官方归档，也可用 `PHILO_PROTON_DIR` 指定专用目录。Buildx 通过本地 `proton_material` 上下文传入归档，Dockerfile 在 `--network=none` 阶段重验 SHA-512，再应用保留 Steam 接口的 lsteamclient 兼容调整并验证 Python 语法。保留原始发行和源码许可证。
+- `image/base/debian-no-winbind.lock.tsv` 用于裁剪试验。从原始顶层请求移除 `winbind` 后重新求解，得到 67 条新增或升级及 142 项完整 Debian 清单。`--no-winbind` 选择该锁表，两张试验镜像标签均带 `-no-winbind`。正式采用前应在隔离实例复测 Proton、认证、联机、停服保存与重连。
+- SteamCMD 和 Windows 专用服务器 App 2278520 由安装流程通过官方渠道取得。安装流程记录实际游戏 build，下载的 SteamCMD bootstrap 在传递给解包步骤时校验当次 SHA-256。
 
-更新依赖时，用当前签名的 Debian 稳定版和安全索引重新解析受支持 amd64 基础镜像的完整清单，再更新锁表、CA 引导和快照来源等对应输入。以两个候选实际构建后的清单及同条件扫描为准。第三方源码与许可说明见 [THIRD-PARTY.md](THIRD-PARTY.md)。
+更新依赖时，用当前签名的 Debian 稳定版和安全索引重新解析受支持 amd64 基础镜像的完整清单，再更新锁表、CA 引导和快照来源等对应输入。以两个镜像角色的实际安装清单及同条件扫描为准。[第三方源码与许可](THIRD-PARTY.md)
 
 ## 本地候选构建
 
@@ -19,16 +20,27 @@ Linux amd64、Docker Engine、BuildKit/buildx、Bash、Python 3.11 或更新版�
 bash build.sh --dry-run
 bash build-check.sh --proton=11-9
 bash build-check.sh
+bash build-check.sh --no-winbind
 ```
 
-先验证 11-9 对照镜像，再构建默认 11-16 候选。脚本构建两个目标，并检查平台、入口、用户、信号、共同构建摘要、安装包及兼容层。只有实构建和镜像冒烟均通过才会输出 `PHILO_BUILD_PASS`。开发标签为 `local/philo-b2:v1.1.0-rc1`、`local/philo-b2-installer:v1.1.0-rc1`，对照标签另加 `-proton11-9`。
+先验证 11-9 对照镜像，再构建 11-16 默认候选和裁剪试验镜像。脚本检查两个目标的平台、入口、用户、信号、共同构建摘要、安装包及兼容层。实构建和冒烟均通过时输出 `PHILO_BUILD_PASS`。默认开发标签为 `local/philo-b2:v1.1.0-rc1`、`local/philo-b2-installer:v1.1.0-rc1`，对照标签另加 `-proton11-9`。脚本按示例用 `bash` 或 `sh` 调用。
 
 ```bash
 PYTHONPATH=image:tests python3 -B -m unittest discover -s tests
 ```
 
-测试涵盖安装和更新事务、游戏文件校验、容量判断、存档保护和中断恢复。真实 Docker 构建及 Wings/客户端测试结果以 A2/A3 记录为准。
+测试涵盖安装与更新事务、游戏文件校验、存档保护、中断恢复及 A2 检查。正式包中的 `run-a2.sh` 提供取证入口。从源码检出目录也可执行下列命令。请替换策略日志路径。
 
-在独立节点运行 `bash tools/a2-validate.sh ../philo-a2-evidence` 采集阶段证据。默认下载本轮专用 Trivy DB。设置 `TRIVY_CACHE_DIR` 可以使用预取 DB，要求其元数据的 `UpdatedAt` 和 `NextUpdate` 覆盖扫描开始时间。脚本将它复制到本轮的 `.trivy-cache/db/`。同轮四份漏洞报告携带独立校验信息，差异脚本拒绝混用其他轮次的报告。
+```bash
+for proton in 11-9 11-16; do
+    sh image/base/proton-archive.sh fetch image/base/proton.lock.tsv "$proton" ../proton-inputs || break
+done
+PHILO_PROTON_DIR=../proton-inputs A2_Q4_POLICY_LOG=/path/to/transparent-proxy.log \
+    bash tools/a2-validate.sh ../philo-a2-evidence
+```
 
-A2 保存实际 OCI index、manifest 和 config 字节与验证结果，核对加载镜像的 ID 和层 DiffID。Buildx 原始 `*.build.json` 仅供诊断。单项 Steam SDK 可对已有镜像执行 `bash tools/a2-sdk-check.sh <runtime-image-id>`，要求容器可连接 Valve 服务。Q4 网络限制由测试节点的出站策略施加，构建器内部探针记录实际结果。
+为测试构建器的实际出网配置 Q4 策略。屏蔽 `ghcr.io`、`github.com`、`codeload.github.com`，允许 Docker Hub、Debian 与 Debian Snapshot。Steam SDK 需要 Valve 出网。若整个 VM 屏蔽 GHCR，提前载入锁定的 v1.0.2 对照双镜像。Q4 在同一 BuildKit worker 探测原镜像和原 Git、归档地址，核对节点策略日志中本轮新增的 `UTC时间 DENY … host=域名` 记录。R3 实机的 SNI 策略日志兼容此格式。沿用基础镜像的证书信任库。
+
+A2 使用 Trivy 0.77.0，默认下载本轮专用 DB。设置 `TRIVY_CACHE_DIR` 可以使用预取 DB，元数据须满足 `UpdatedAt ≤ 扫描开始时刻 < NextUpdate`。脚本将 DB 复制到本轮 `.trivy-cache/db/`。同轮六份漏洞报告覆盖正式基线、默认候选和裁剪候选的 runtime 与 installer，并保留同库校验信息。默认候选及裁剪候选分别生成双 SBOM 和漏洞差异。
+
+A2 保存 OCI index、manifest 与 config 的原始字节，核对 Docker 加载后的镜像 ID 和层 DiffID。Buildx 的 `*.build.json` 用于诊断。运行 `bash tools/a2-sdk-check.sh <runtime-image-id>` 可单次验证 Steam SDK。正式取证遇到 `APP_INFO_ROOT` 会在同一镜像 ID 上启动干净容器复测，最多追加两次，每次保留日志与退出码。

@@ -31,7 +31,10 @@ def main():
             )
         except update.UpdateError as error:
             log_size = sum(log.stat().st_size for log in state.glob("metadata-*.log"))
-            raise SystemExit(f"A2_SDK_QUERY_FAILED {error} steamcmd_log_bytes={log_size}") from None
+            print(f"A2_SDK_QUERY_FAILED {error} steamcmd_log_bytes={log_size}", file=sys.stderr, flush=True)
+            # A fresh metadata query may recover from the missing-root response.
+            # Parser, bootstrap and SDK integrity failures use the normal error exit.
+            raise SystemExit(75 if str(error) == "APP_INFO_ROOT" else 1) from None
         print(f"A2 SDK phase=copy metadata_build={target['buildid']}", flush=True)
         update.sync_sdk(volume)
         for bits in (32, 64):

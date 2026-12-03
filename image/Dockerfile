@@ -1,18 +1,22 @@
 # syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+ARG B2_DEBIAN_LOCK=debian.lock.tsv
 FROM docker.io/library/debian@sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d AS debian-base
 
 FROM debian-base AS debian-fetch
+ARG B2_DEBIAN_LOCK
 # Bootstrap HTTPS trust with the exact Debian CA package from debian.lock.tsv.
 ADD --checksum=sha256:c10585ac22c7f617a73d394eea29ba71d0356f350ae973b19043d1b017f80f54 https://snapshot.debian.org/archive/debian/20261202T120000Z/pool/main/c/ca-certificates/ca-certificates_20250419+deb13u1_all.deb /tmp/b2-ca.deb
-COPY base/debian.lock.tsv base/fetch-debian.sh /input/
+COPY base/$B2_DEBIAN_LOCK /input/debian.lock.tsv
+COPY base/fetch-debian.sh /input/
 RUN dpkg-deb -x /tmp/b2-ca.deb /tmp/b2-ca \
     && cat /tmp/b2-ca/usr/share/ca-certificates/mozilla/*.crt > /tmp/b2-ca.pem \
     && sh /input/fetch-debian.sh /input/debian.lock.tsv /debs /tmp/b2-ca.pem
 
 FROM debian-base AS packages
+ARG B2_DEBIAN_LOCK
 RUN --network=none --mount=type=bind,from=debian-fetch,source=/debs,target=/debs,ro \
     --mount=type=bind,source=base,target=/input,ro \
-    sh /input/install-debian.sh /input/debian.lock.tsv /debs \
+    sh /input/install-debian.sh "/input/$B2_DEBIAN_LOCK" /debs \
     && printf 'en_US.UTF-8 UTF-8\n' > /etc/locale.gen \
     && locale-gen \
     && dbus-uuidgen --ensure=/etc/machine-id \
@@ -22,20 +26,18 @@ RUN --network=none --mount=type=bind,from=debian-fetch,source=/debs,target=/debs
 FROM packages AS a2-network-check
 RUN --mount=type=bind,source=base,target=/input,ro sh /input/check-build-network.sh
 
+# Replaced by the client's named local context. No registry fallback.
+FROM scratch AS proton_material
+
 FROM packages AS proton
 ARG B2_PROTON_VERSION=11-16
-RUN --mount=type=bind,source=base,target=/input,ro \
+RUN --network=none --mount=type=bind,source=base,target=/input,ro \
+    --mount=type=bind,from=proton_material,source=/,target=/archives,ro \
     set -eu; \
-    checksum="$(awk -F '\t' -v version="$B2_PROTON_VERSION" '$1==version {print $3}' /input/proton.lock.tsv)"; \
-    test "${#checksum}" -eq 128; \
-    release="GE-Proton$B2_PROTON_VERSION"; \
-    archive="$release-x86_64.tar.gz"; \
-    curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 \
-        "https://github.com/GloriousEggroll/proton-ge-custom/releases/download/$release/$archive" -o "/tmp/$archive"; \
-    printf '%s  %s\n' "$checksum" "/tmp/$archive" | sha512sum -c --strict -; \
+    sh /input/proton-archive.sh verify /input/proton.lock.tsv "$B2_PROTON_VERSION" /archives; \
+    archive="GE-Proton$B2_PROTON_VERSION-x86_64.tar.gz"; \
     mkdir /opt/proton; \
-    tar -xzf "/tmp/$archive" --no-same-owner --strip-components=1 -C /opt/proton; \
-    rm "/tmp/$archive"; \
+    tar -xzf "/archives/$archive" --no-same-owner --strip-components=1 -C /opt/proton; \
     python3 -I -B /input/prepare-proton.py /opt/proton/proton; \
     for name in proton files/bin/wine files/bin/wineserver; do test -x "/opt/proton/$name"; done; \
     test -s /opt/proton/LICENSE; \
@@ -44,7 +46,8 @@ RUN --mount=type=bind,source=base,target=/input,ro \
 FROM packages AS common
 ARG B2_PROTON_VERSION=11-16
 COPY --from=proton /opt/proton/ /opt/proton/
-COPY base/debian.lock.tsv base/proton.lock.tsv /opt/b2/dependencies/
+COPY base/$B2_DEBIAN_LOCK /opt/b2/dependencies/debian.lock.tsv
+COPY base/proton.lock.tsv /opt/b2/dependencies/
 
 ARG B2_SOURCE_SHA
 ARG B2_VERSION=v1.1.0-rc1

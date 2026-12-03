@@ -65,15 +65,16 @@ def parse(path):
     return packages, findings
 
 
-def main(directory):
+def main(directory, group="candidate"):
     reports = {
         role: (
             parse(directory / f"baseline-{role}.vuln.json"),
-            parse(directory / f"candidate-{role}.vuln.json"),
+            parse(directory / f"{group}-{role}.vuln.json"),
         )
         for role in ("runtime", "installer")
     }
-    with (directory / "security-diff.tsv").open("w", newline="", encoding="utf-8") as stream:
+    filename = "security-diff.tsv" if group == "candidate" else f"security-diff-{group}.tsv"
+    with (directory / filename).open("w", newline="", encoding="utf-8") as stream:
         rows = csv.writer(stream, delimiter="\t", lineterminator="\n")
         rows.writerow(("image", "target", "type", "package", "arch", "cve", "status",
                        "baseline_severity", "baseline_version", "severity", "installed", "fixed_version"))
@@ -88,7 +89,7 @@ def main(directory):
                 rows.writerow((role, *key, status, old.get("Severity", ""), old.get("InstalledVersion", ""),
                                new.get("Severity", ""), new.get("InstalledVersion", ""), new.get("FixedVersion", "")))
             fixable = sum(bool(item.get("FixedVersion")) for item in candidate.values())
-            print(f"{role}: baseline={len(baseline)} candidate={len(candidate)} with_fixed_version={fixable}")
+            print(f"{role}: baseline={len(baseline)} {group}={len(candidate)} with_fixed_version={fixable}")
     print("PHILO_A2_SECURITY_DIFF_READY")
 
 
@@ -100,5 +101,7 @@ if __name__ == "__main__":
             output.write("\n")
     elif len(sys.argv) == 2:
         main(Path(sys.argv[1]))
+    elif len(sys.argv) == 3 and sys.argv[1] == "--no-winbind":
+        main(Path(sys.argv[2]), "no-winbind")
     else:
-        raise SystemExit("Usage: a2-security-diff.py EVIDENCE_DIRECTORY | --stamp REPORT")
+        raise SystemExit("Usage: a2-security-diff.py [--no-winbind] EVIDENCE_DIRECTORY | --stamp REPORT")

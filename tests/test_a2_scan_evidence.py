@@ -106,3 +106,33 @@ class ScanEvidenceTests(unittest.TestCase):
             report.write_text(json.dumps(raw, indent=2))
             with self.assertRaisesRegex(ValueError, "Scan provenance differs"):
                 DIFF.parse(report)
+
+    def test_no_winbind_scan_has_its_own_role_by_role_difference(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ("trivy-version.txt", "trivy-db-metadata.json",
+                         "trivy-db-freshness.json", "trivy-scan-profile.txt"):
+                (root / name).write_text("same scan input")
+            (root / "trivy-db.sha256").write_text("2" * 64)
+            for role in ("runtime", "installer"):
+                for group, image_id in (("baseline", "1" * 64), ("no-winbind", "3" * 64)):
+                    identity = f"sha256:{image_id}"
+                    packages = [{"Name": "tini"}]
+                    findings = []
+                    if group == "baseline":
+                        packages.append({"Name": "liblmdb0"})
+                        findings.append({"PkgName": "liblmdb0", "Severity": "CRITICAL",
+                                         "VulnerabilityID": "CVE-2019-16224"})
+                    path = root / f"{group}-{role}.vuln.json"
+                    path.write_text(json.dumps({
+                        "Metadata": {"OS": {"Family": "debian"}, "ImageID": identity},
+                        "Results": [{"Class": "os-pkgs", "Type": "debian", "Target": "image",
+                                     "Packages": packages, "Vulnerabilities": findings}],
+                    }))
+                    (root / f"{group}-{role}.image-id").write_text(identity)
+                    DIFF.provenance_file(path).write_text(json.dumps(DIFF.provenance(path)))
+            (root / "security-diff.tsv").write_text("stock data\n")
+            DIFF.main(root, "no-winbind")
+            self.assertEqual((root / "security-diff.tsv").read_text(), "stock data\n")
+            output = (root / "security-diff-no-winbind.tsv").read_text()
+            self.assertEqual(output.count("package_not_in_inventory"), 2)

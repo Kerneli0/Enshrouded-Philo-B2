@@ -4,17 +4,34 @@ set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 dry_run=false
 proton=11-16
+debian_lock=debian.lock.tsv
 while (( $# )); do
     case "$1" in
         --dry-run) dry_run=true ;;
         --proton=11-9) proton=11-9 ;;
-        *) echo "Usage: $0 [--dry-run] [--proton=11-9]" >&2; exit 2 ;;
+        --no-winbind) debian_lock=debian-no-winbind.lock.tsv ;;
+        *) echo "Usage: $0 [--dry-run] [--proton=11-9] [--no-winbind]" >&2; exit 2 ;;
     esac
     shift
 done
 version=v1.1.0-rc1
 if [[ $proton == 11-9 ]]; then
     version+=-proton11-9
+fi
+if [[ $debian_lock == debian-no-winbind.lock.tsv ]]; then
+    version+=-no-winbind
+fi
+if [[ -n ${PHILO_PROTON_DIR:-} ]]; then
+    proton_directory=$(cd -- "$PHILO_PROTON_DIR" && pwd -P)
+elif [[ ${PHILO_Q4_DIRECT_EGRESS:-} == 1 ]]; then
+    echo "A2 requires PHILO_PROTON_DIR with the prepared locked archives." >&2
+    exit 2
+elif $dry_run; then
+    proton_directory=/tmp/philo-proton-preview
+else
+    proton_directory=$(mktemp -d)
+    trap 'rm -rf -- "$proton_directory"' EXIT
+    sh "$root/image/base/proton-archive.sh" fetch "$root/image/base/proton.lock.tsv" "$proton" "$proton_directory"
 fi
 # Identify the source and locked build inputs.
 source_sha=$(python3 -I -B - "$root/image" <<'PY'
@@ -41,8 +58,13 @@ build() (
     local target="$1" tag="$2"
     local command=(docker buildx build --load --platform linux/amd64 --provenance=false --sbom=false --target "$target"
         --build-arg "B2_SOURCE_SHA=$source_sha" --build-arg "B2_VERSION=$version"
-        --build-arg "B2_PROTON_VERSION=$proton"
+        --build-arg "B2_PROTON_VERSION=$proton" --build-arg "B2_DEBIAN_LOCK=$debian_lock"
+        --build-context "proton_material=$proton_directory"
         --tag "$tag")
+    if [[ ${PHILO_Q4_DIRECT_EGRESS:-} == 1 ]]; then
+        command+=(--build-arg HTTP_PROXY= --build-arg http_proxy= --build-arg HTTPS_PROXY= --build-arg https_proxy=
+            --build-arg ALL_PROXY= --build-arg all_proxy=)
+    fi
     if [[ -n ${PHILO_BUILD_METADATA_DIR:-} ]]; then
         local scratch
         if $dry_run; then

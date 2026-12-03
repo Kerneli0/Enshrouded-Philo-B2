@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run on an isolated amd64 build node after applying the Q4 egress policy.
+# Run on an isolated amd64 node, with prefetched Proton archives and the Q4 deny log.
 set -euo pipefail
 
 [[ $# -eq 1 ]] || { echo "Usage: bash tools/a2-validate.sh NEW_EVIDENCE_DIRECTORY" >&2; exit 2; }
@@ -12,6 +12,12 @@ case "$(docker info --format '{{.OSType}}/{{.Architecture}}')" in
     linux/x86_64|linux/amd64) ;;
     *) echo "A2 requires a Linux amd64 Docker daemon" >&2; exit 2 ;;
 esac
+: "${PHILO_PROTON_DIR:?Set PHILO_PROTON_DIR to the directory with both verified GE-Proton archives}"
+: "${A2_Q4_POLICY_LOG:?Set A2_Q4_POLICY_LOG to the node's readable Q4 deny log}"
+PHILO_PROTON_DIR=$(cd -- "$PHILO_PROTON_DIR" && pwd -P)
+A2_Q4_POLICY_LOG=$(realpath -- "$A2_Q4_POLICY_LOG")
+[[ -f $A2_Q4_POLICY_LOG && -r $A2_Q4_POLICY_LOG ]] || { echo "A2 needs a readable Q4 deny log" >&2; exit 2; }
+export PHILO_PROTON_DIR PHILO_Q4_DIRECT_EGRESS=1
 out=$1
 [[ $out == /* ]] || out="$PWD/$out"
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
@@ -20,11 +26,39 @@ cd "$root"
 mkdir -- "$out"
 evidence=$(cd -- "$out" && pwd -P)
 git rev-parse HEAD > "$evidence/source-commit.txt"
+git rev-parse 'HEAD^{tree}' > "$evidence/source-tree.txt"
 docker version > "$evidence/docker-version.txt"
 docker buildx version > "$evidence/buildx-version.txt"
 trivy --config '' --version > "$evidence/trivy-version.txt"
 grep -Fxq 'Version: 0.77.0' "$evidence/trivy-version.txt"
 PYTHONPATH=image:tests python3 -B -m unittest discover -s tests 2>&1 | tee "$evidence/regression.log"
+for proton in 11-9 11-16; do
+    sh image/base/proton-archive.sh verify image/base/proton.lock.tsv "$proton" "$PHILO_PROTON_DIR" || exit $?
+done | tee "$evidence/proton-inputs.log"
+
+# Resolve the comparison images before the expensive builds. On the Q4 VM with
+# a host-wide GHCR deny, load these exact images before applying that policy.
+for role in runtime installer; do
+    case "$role" in
+        runtime)
+            repository=ghcr.io/kerneli0/enshrouded-philo-b2
+            manifest=86fecb78c3371201c01d52c745ae9ab75ff3f44c1d48e22f3e76fefd5306c253
+            config=8e1cfe68f7f717407795612be22b71dfe668bac05882e163b4932f63503d3fbf
+            ;;
+        installer)
+            repository=ghcr.io/kerneli0/enshrouded-philo-b2-installer
+            manifest=2540a0b5400b43c10a2c92011da93ba2b3fb3c29cf98332c387ac210aa7524f7
+            config=9a20b93fb4a2e839f9a7504e62b773a6a84fbfd7d7d9b01805feb4da83405caf
+            ;;
+    esac
+    if ! docker image inspect "sha256:$config" >/dev/null 2>&1; then
+        if ! docker pull --platform linux/amd64 "$repository@sha256:$manifest" 2>&1 | tee "$evidence/baseline-$role-pull.log"; then
+            echo "Load the pinned v1.0.2 $role comparison image into Docker before this A2 run." >&2
+            exit 1
+        fi
+    fi
+    docker image inspect --format '{{.Id}}' "sha256:$config" > "$evidence/baseline-$role.image-id"
+done
 
 export BUILDKIT_PROGRESS=plain
 builder="philo-a2-$(python3 -c 'import secrets; print(secrets.token_hex(8))')"
@@ -34,9 +68,13 @@ if [[ -n ${A2_BUILDER_NETWORK:-} ]]; then
 fi
 docker buildx create --name "$builder" --driver docker-container "${builder_options[@]}"
 phase=builder-bootstrap
+probe_image="local/philo-a2-oci-probe:$builder"
 cleanup() {
     result=$?
     trap - EXIT
+    if docker image inspect "$probe_image" >/dev/null 2>&1; then
+        docker image rm "$probe_image" > "$evidence/oci-probe-cleanup.log" 2>&1 || result=1
+    fi
     if ! docker buildx rm "$builder" > "$evidence/builder-cleanup.log" 2>&1; then
         printf 'Builder cleanup failed for %s\n' "$builder" >&2
         if [[ $result -eq 0 ]]; then result=1; fi
@@ -58,20 +96,28 @@ trap cleanup EXIT
 docker buildx inspect "$builder" --bootstrap > "$evidence/buildkit.txt"
 docker buildx du --builder "$builder" > "$evidence/initial-cache.txt"
 export BUILDX_BUILDER="$builder"
+phase=oci-preflight
+probe_context="$evidence/oci-probe-context"
+mkdir -- "$probe_context"
+printf 'FROM scratch\nCOPY probe /probe\n' > "$probe_context/Dockerfile"
+printf '%s\n' "$builder" > "$probe_context/probe"
+docker buildx build --platform linux/amd64 --load --provenance=false --sbom=false \
+    --output "type=oci,dest=$evidence/oci-probe.tar" --tag "$probe_image" "$probe_context" \
+    2>&1 | tee "$evidence/oci-preflight.log"
+docker image inspect "$probe_image" | python3 -I -B tools/a2-oci-evidence.py \
+    "$evidence/oci-probe.tar" "$evidence/oci-preflight" | tee -a "$evidence/oci-preflight.log"
 phase=q4-network
-docker buildx build --platform linux/amd64 --target a2-network-check --output type=cacheonly image \
-    2>&1 | tee "$evidence/q4-build-network.log"
-grep -Fq 'PHILO_A2_UPSTREAM_PROBES_PASS' "$evidence/q4-build-network.log"
+bash tools/a2-q4-check.sh "$evidence" "$A2_Q4_POLICY_LOG" 2>&1 | tee "$evidence/q4-policy-check.log"
 
 sdk_failed=0
-for group in control candidate; do
+for group in control candidate no-winbind; do
     phase="$group-build"
     args=()
     tag=v1.1.0-rc1
-    if [[ $group == control ]]; then
-        args+=(--proton=11-9)
-        tag+=-proton11-9
-    fi
+    case "$group" in
+        control) args+=(--proton=11-9); tag+=-proton11-9 ;;
+        no-winbind) args+=(--no-winbind); tag+=-no-winbind ;;
+    esac
     metadata="$evidence/$group-build-metadata"
     mkdir "$metadata"
     PHILO_BUILD_METADATA_DIR="$metadata" bash build-check.sh "${args[@]}" 2>&1 | tee "$evidence/$group-build.log"
@@ -88,7 +134,7 @@ if json.loads(identity.read_text())["image_id"] != observed.read_text().strip():
 PY
     done
     phase="$group-steam-sdk"
-    if ! bash tools/a2-sdk-check.sh "$(cat "$evidence/$group-runtime.image-id")" \
+    if ! bash tools/a2-sdk-check.sh "$(cat "$evidence/$group-runtime.image-id")" "$evidence/$group-sdk-attempts" \
         2>&1 | tee "$evidence/$group-steam-sdk.log"; then
         sdk_failed=1
     elif ! grep -q '^PHILO_A2_STEAM_SDK_PASS ' "$evidence/$group-steam-sdk.log"; then
@@ -121,34 +167,22 @@ scan=(trivy --config '' --cache-dir "$cache" image --disable-telemetry --platfor
 printf '%s\n' "${scan[@]}" --image-src docker --format json > "$evidence/trivy-scan-profile.txt"
 
 for role in runtime installer; do
-    case "$role" in
-        runtime)
-            repository=ghcr.io/kerneli0/enshrouded-philo-b2
-            manifest=86fecb78c3371201c01d52c745ae9ab75ff3f44c1d48e22f3e76fefd5306c253
-            config=8e1cfe68f7f717407795612be22b71dfe668bac05882e163b4932f63503d3fbf
-            ;;
-        installer)
-            repository=ghcr.io/kerneli0/enshrouded-philo-b2-installer
-            manifest=2540a0b5400b43c10a2c92011da93ba2b3fb3c29cf98332c387ac210aa7524f7
-            config=9a20b93fb4a2e839f9a7504e62b773a6a84fbfd7d7d9b01805feb4da83405caf
-            ;;
-    esac
-    if ! docker image inspect "sha256:$config" >/dev/null 2>&1; then
-        docker pull --platform linux/amd64 "$repository@sha256:$manifest"
-    fi
-    printf 'sha256:%s\n' "$config" > "$evidence/baseline-$role.image-id"
-    "${scan[@]}" --image-src docker --format json --output "$evidence/baseline-$role.vuln.json" "sha256:$config"
+    image_id=$(cat "$evidence/baseline-$role.image-id")
+    "${scan[@]}" --image-src docker --format json --output "$evidence/baseline-$role.vuln.json" "$image_id"
     python3 -I -B tools/a2-security-diff.py --stamp "$evidence/baseline-$role.vuln.json"
-    image_id=$(cat "$evidence/candidate-$role.image-id")
-    "${scan[@]}" --image-src docker --format json --output "$evidence/candidate-$role.vuln.json" "$image_id"
-    python3 -I -B tools/a2-security-diff.py --stamp "$evidence/candidate-$role.vuln.json"
-    "${scan[@]}" --image-src docker --format cyclonedx --output "$evidence/candidate-$role.cdx.json" "$image_id"
-    docker run --rm --read-only --network none --entrypoint /usr/bin/python3 -i "$image_id" -I -B - \
-        < tools/a2-proton-inventory.py > "$evidence/candidate-$role.proton.json"
+    for group in candidate no-winbind; do
+        image_id=$(cat "$evidence/$group-$role.image-id")
+        "${scan[@]}" --image-src docker --format json --output "$evidence/$group-$role.vuln.json" "$image_id"
+        python3 -I -B tools/a2-security-diff.py --stamp "$evidence/$group-$role.vuln.json"
+        "${scan[@]}" --image-src docker --format cyclonedx --output "$evidence/$group-$role.cdx.json" "$image_id"
+        docker run --rm --read-only --network none --entrypoint /usr/bin/python3 -i "$image_id" -I -B - \
+            < tools/a2-proton-inventory.py > "$evidence/$group-$role.proton.json"
+    done
 done
 [[ $(sha256sum "$cache/db/trivy.db" | cut -d' ' -f1) == "$(cat "$evidence/trivy-db.sha256")" ]]
 cmp "$cache/db/metadata.json" "$evidence/trivy-db-metadata.json"
 python3 -I -B tools/a2-security-diff.py "$evidence" | tee "$evidence/security-summary.txt"
+python3 -I -B tools/a2-security-diff.py --no-winbind "$evidence" | tee "$evidence/security-summary-no-winbind.txt"
 if (( sdk_failed )); then
     phase=steam-sdk
     exit 1
