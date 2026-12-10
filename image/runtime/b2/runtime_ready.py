@@ -4,6 +4,7 @@ from pathlib import Path
 import stat
 import re
 import tempfile
+from collections import Counter
 from . import config
 from .game_probe import FreshGameLog, find_game, remaining_processes
 
@@ -21,13 +22,25 @@ def safe_child(volume,path):
 # Only generations created by this version are eligible for retention.
 HISTORY_COUNT=16
 HISTORY_BYTES=128*1024**2
-MANAGED=re.compile(r"managed-v1-[a-z0-9_]{8}")
+MANAGED=re.compile(r"managed-v2-([0-9]{20})-[a-z0-9_]{8}")
+MAX_HISTORY_SEQUENCE=10**20-1
 
 HISTORY_LOG="enshrouded_server.log"
 HISTORY_RECEIPT=".philo-generation"
 
 def history_record(name):
-    return ("philo-log-generation-1 "+name+"\n").encode("ascii")
+    return ("philo-log-generation-2 "+name+"\n").encode("ascii")
+
+def new_history_generation(history):
+    # The supervisor holds the instance lock across rotation and pruning.
+    # Derive the next ordinal from surviving names (including interrupted
+    # generations), not wall-clock time, mtime or a mutable counter file.
+    last=max((int(m.group(1)) for name in os.listdir(history)
+              if (m:=MANAGED.fullmatch(name))),default=0)
+    # An exhausted/foreign namespace must not prevent game startup. Preserve
+    # the log as an unmanaged generation instead of wrapping/reusing ordinals.
+    prefix=f"managed-v2-{last+1:020d}-" if last<MAX_HISTORY_SEQUENCE else "generation-"
+    return Path(tempfile.mkdtemp(prefix=prefix,dir=history))
 
 def managed_generation(history_fd,name):
     """Open a recognized generation by dirfd, never follow a link."""
@@ -57,13 +70,19 @@ def prune_history(history):
     fd=os.open(history,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
     try:
         candidates=[]
-        for name in os.listdir(fd):
+        names=os.listdir(fd)
+        # A restored/merged directory can contain duplicate ordinals. Their
+        # relative age is unknowable; retain all ambiguous generations.
+        ordinals=Counter(m.group(1) for name in names if (m:=MANAGED.fullmatch(name)))
+        for name in names:
             try:
                 if os.path.ismount(history/name) or os.path.ismount(history/name/HISTORY_LOG):continue
+                match=MANAGED.fullmatch(name)
+                if match is None or ordinals[match.group(1)]!=1:continue
                 record=managed_generation(fd,name)
                 if record is None:continue
                 generation,stamp,log_stamp,size=record
-                try:candidates.append((os.fstat(generation).st_mtime_ns,name,stamp,log_stamp,size))
+                try:candidates.append((int(match.group(1)),name,stamp,log_stamp,size))
                 finally:os.close(generation)
             except OSError:continue
         size=sum(x[4] for x in candidates);count=len(candidates)
@@ -100,15 +119,16 @@ def prepare_log(volume,directory):
         history=safe_child(volume,directory/".b2-history")
         history.mkdir(mode=0o750,exist_ok=True)
         need(safe_child(volume,history)==history,"LOG_HISTORY_PATH")
-        generation=Path(tempfile.mkdtemp(prefix="managed-v1-",dir=history))
+        generation=new_history_generation(history)
         os.rename(path,generation/path.name)
         config.sync_dir(generation);config.sync_dir(history);config.sync_dir(directory)
         # A crash before writing the receipt leaves an unrecognized generation,
         # which is intentionally retained. Retention failure must not stop play.
         try:
-            with (generation/HISTORY_RECEIPT).open("xb") as receipt:
-                receipt.write(history_record(generation.name));receipt.flush();os.fsync(receipt.fileno())
-            config.sync_dir(generation)
+            if MANAGED.fullmatch(generation.name):
+                with (generation/HISTORY_RECEIPT).open("xb") as receipt:
+                    receipt.write(history_record(generation.name));receipt.flush();os.fsync(receipt.fileno())
+                config.sync_dir(generation)
             prune_history(history)
         except OSError:pass
         return path

@@ -13,31 +13,80 @@ class RetentionTests(unittest.TestCase):
         self.history=self.logs/'.b2-history';self.history.mkdir();self.current=self.logs/'enshrouded_server.log'
     def rotate(self,value):
         self.current.write_bytes(value);rr.prepare_log(self.root,self.logs)
+    def managed(self):
+        return list(self.history.glob('managed-v2-*/enshrouded_server.log'))
+    def generation(self,sequence,suffix='abcdefgh',data=b'keep',receipt=True):
+        p=self.history/f'managed-v2-{sequence:020d}-{suffix}';p.mkdir()
+        (p/rr.HISTORY_LOG).write_bytes(data)
+        if receipt:(p/rr.HISTORY_RECEIPT).write_bytes(rr.history_record(p.name))
+        return p
+    def exact_window(self):
+        paths=self.managed()
+        self.assertEqual(len(paths),16)
+        self.assertEqual({int(p.read_text()) for p in paths},set(range(9,25)))
+        self.assertFalse(self.current.exists())
     def test_count_retention(self):
         for i in range(25):self.rotate(str(i).encode())
-        paths=list(self.history.glob('managed-v1-*/enshrouded_server.log'))
-        self.assertEqual(len(paths),16);self.assertEqual({int(p.read_text()) for p in paths},set(range(9,25)))
+        self.exact_window()
+    def test_equal_timestamps_and_reverse_suffixes(self):
+        original=rr.prune_history
+        suffix=iter(f'{25-i:08d}' for i in range(25))
+        def make_generation(*,prefix,dir):
+            p=Path(dir)/(prefix+next(suffix));p.mkdir();return str(p)
+        def prune(history):
+            for p in history.iterdir():os.utime(p,ns=(1_700_000_000_000_000_000,)*2)
+            original(history)
+        with patch.object(rr.tempfile,'mkdtemp',side_effect=make_generation),patch.object(rr,'prune_history',side_effect=prune):
+            for i in range(25):self.rotate(str(i).encode())
+        self.exact_window()
+    def test_reverse_timestamps_after_restore(self):
+        for i in range(25):self.generation(i+1,data=str(i).encode())
+        for p in self.history.iterdir():
+            n=int(p.name.split('-')[2]);t=1_700_000_000_000_000_000-n*1_000_000_000
+            os.utime(p,ns=(t,t))
+        rr.prune_history(self.history)
+        self.exact_window()
+    def test_sequence_survives_restart_and_incomplete_receipt(self):
+        old=self.generation(7);incomplete=self.generation(9,receipt=False)
+        self.rotate(b'new')
+        new=next(self.history.glob('managed-v2-00000000000000000010-*'))
+        self.assertEqual((new/rr.HISTORY_LOG).read_bytes(),b'new')
+        self.assertTrue(old.exists());self.assertTrue(incomplete.exists())
+    def test_duplicate_ordinals_preserved(self):
+        a=self.generation(7);b=self.generation(7,'12345678')
+        with patch.object(rr,'HISTORY_COUNT',0):self.rotate(b'new')
+        self.assertEqual(set(self.history.iterdir()),{a,b})
+    def test_exhausted_sequence_preserves_log(self):
+        old=self.generation(rr.MAX_HISTORY_SEQUENCE,receipt=False)
+        self.rotate(b'new')
+        new=list(self.history.glob('generation-*'))
+        self.assertEqual(len(new),1);self.assertEqual((new[0]/rr.HISTORY_LOG).read_bytes(),b'new')
+        self.assertFalse((new[0]/rr.HISTORY_RECEIPT).exists());self.assertTrue(old.exists())
         self.assertFalse(self.current.exists())
     def test_byte_retention(self):
         with patch.object(rr,'HISTORY_BYTES',10):
-            for _ in range(3):self.rotate(b'123456')
-        self.assertEqual(sum(p.stat().st_size for p in self.history.glob('*/enshrouded_server.log')),6)
+            for value in (b'111111',b'222222',b'333333'):self.rotate(value)
+        self.assertEqual([p.read_bytes() for p in self.managed()],[b'333333'])
     def test_legacy_unknown_extra_preserved(self):
         for name in ('generation-old','unrelated','managed-v1-12345678'):
             p=self.history/name;p.mkdir();(p/'enshrouded_server.log').write_text('retain')
-        (self.history/'managed-v1-12345678'/'other').write_text('retain')
+        legacy=self.history/'managed-v1-12345678'
+        (legacy/rr.HISTORY_RECEIPT).write_bytes(b'philo-log-generation-1 managed-v1-12345678\n')
+        extra=self.generation(1);(extra/'other').write_text('retain')
         with patch.object(rr,'HISTORY_COUNT',0):self.rotate(b'old')
-        self.assertEqual(len(list(self.history.iterdir())),3)
+        self.assertEqual(len(list(self.history.iterdir())),4)
+        self.assertEqual((legacy/rr.HISTORY_LOG).read_text(),'retain')
+        self.assertTrue((extra/'other').exists())
     def test_matching_name_without_receipt_is_not_owned(self):
-        p=self.history/'managed-v1-abcdefgh';p.mkdir();(p/rr.HISTORY_LOG).write_text('keep')
+        p=self.generation(1,receipt=False)
         with patch.object(rr,'HISTORY_COUNT',0):self.rotate(b'old')
         self.assertEqual((p/rr.HISTORY_LOG).read_text(),'keep')
         self.assertEqual(list(self.history.iterdir()),[p])
     def test_symlinks_and_hardlinks_preserved(self):
         other=self.root/'save';other.mkdir();target=other/'enshrouded_server.log';target.write_text('world')
-        (self.history/'managed-v1-abcdefgh').symlink_to(other,target_is_directory=True)
-        p=self.history/'managed-v1-12345678';p.mkdir();os.link(target,p/'enshrouded_server.log');(p/rr.HISTORY_RECEIPT).write_bytes(rr.history_record(p.name))
-        q=self.history/'managed-v1-87654321';q.mkdir();(q/'enshrouded_server.log').symlink_to(target);(q/rr.HISTORY_RECEIPT).write_bytes(rr.history_record(q.name))
+        (self.history/'managed-v2-00000000000000000001-abcdefgh').symlink_to(other,target_is_directory=True)
+        p=self.generation(2);(p/rr.HISTORY_LOG).unlink();os.link(target,p/rr.HISTORY_LOG)
+        q=self.generation(3);(q/rr.HISTORY_LOG).unlink();(q/rr.HISTORY_LOG).symlink_to(target)
         with patch.object(rr,'HISTORY_COUNT',0):self.rotate(b'old')
         self.assertEqual(target.read_text(),'world');self.assertEqual(target.stat().st_nlink,2)
         self.assertEqual(len(list(self.history.iterdir())),3)
