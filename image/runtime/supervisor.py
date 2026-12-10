@@ -15,7 +15,7 @@ def console(message):print(message,flush=True)
 def run_server(root,env,latch,*,emit=console):
     if latch.requested:return 0
     try:
-        port,auto,validate=preflight.runtime_options(env)
+        _,auto,validate=preflight.runtime_options(env)
         preflight.check_runtime(root)
         with data_protection.instance_lock(root):
             if latch.requested:return 0

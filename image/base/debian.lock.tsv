@@ -110,7 +110,7 @@ libsepol2	amd64	3.8.1-1	libsepol	3.8.1-1	-	-	-
 libsmartcols1	amd64	2.41.5-0+deb13u1	util-linux	2.41.5-0+deb13u1	-	-	-
 libsqlite3-0	amd64	3.46.1-7+deb13u2	sqlite3	3.46.1-7+deb13u2	-	-	-
 libssh2-1t64	amd64	1.11.1-1+deb13u2	libssh2	1.11.1-1+deb13u2	dbb1024c192d4d292b7cfa902b96076cfe81b56a5eed4fb28da36e8bf543e49a	245240	https://deb.debian.org/debian/pool/main/libs/libssh2/libssh2-1t64_1.11.1-1%2bdeb13u2_amd64.deb
-libssl3t64	amd64	3.5.9-1~deb13u1	openssl	3.5.9-1~deb13u1	-	-	-
+libssl3t64	amd64	3.5.10-1~deb13u1	openssl	3.5.10-1~deb13u1	0637cf06d62cb22ef7b285b2e9b43a2ad6c27efcd6cc477e4b17115ded573031	2472404	https://deb.debian.org/debian-security/pool/updates/main/o/openssl/libssl3t64_3.5.10-1~deb13u1_amd64.deb
 libstdc++6	amd64	14.2.0-19	gcc-14	14.2.0-19	-	-	-
 libsystemd0	amd64	257.13-1~deb13u1	systemd	257.13-1~deb13u1	-	-	-
 libtalloc2	amd64	2:2.4.3+samba4.22.11+dfsg-0+deb13u1	samba	2:4.22.11+dfsg-0+deb13u1	b4cc8aa74c8b7c05a64efb6577acc955f522a8e39d8f37fe60b1b3fe6634ce96	63644	https://deb.debian.org/debian/pool/main/s/samba/libtalloc2_2.4.3%2bsamba4.22.11%2bdfsg-0%2bdeb13u1_amd64.deb
@@ -139,8 +139,8 @@ mount	amd64	2.41.5-0+deb13u1	util-linux	2.41.5-0+deb13u1	-	-	-
 ncurses-base	all	6.5+20250216-2	ncurses	6.5+20250216-2	-	-	-
 ncurses-bin	amd64	6.5+20250216-2	ncurses	6.5+20250216-2	-	-	-
 netbase	all	6.5	netbase	6.5	76bafa92947ebd37b0a6f9ec6570412041f56edebc1c66d323731216d318471e	12436	https://deb.debian.org/debian/pool/main/n/netbase/netbase_6.5_all.deb
-openssl	amd64	3.5.9-1~deb13u1	openssl	3.5.9-1~deb13u1	faf53a993766c81f94f35b6a31202f0dcd936e1529791790a393aa59f41c0993	1518324	https://deb.debian.org/debian/pool/main/o/openssl/openssl_3.5.9-1%7edeb13u1_amd64.deb
-openssl-provider-legacy	amd64	3.5.9-1~deb13u1	openssl	3.5.9-1~deb13u1	-	-	-
+openssl	amd64	3.5.10-1~deb13u1	openssl	3.5.10-1~deb13u1	e525d011b6f9911b831260b9204e421c0fc1c3bf007b0070d4928ee7f7f4b890	1524276	https://deb.debian.org/debian-security/pool/updates/main/o/openssl/openssl_3.5.10-1~deb13u1_amd64.deb
+openssl-provider-legacy	amd64	3.5.10-1~deb13u1	openssl	3.5.10-1~deb13u1	15c713d20c7a6793d71cd1fc701410d4dd263ca4dd993361387dce1d48bb0bda	325656	https://deb.debian.org/debian-security/pool/updates/main/o/openssl/openssl-provider-legacy_3.5.10-1~deb13u1_amd64.deb
 passwd	amd64	1:4.17.4-2+deb13u1	shadow	1:4.17.4-2+deb13u1	e7f364ab275542ba9cfdf0c6bec9276fbac3ef6fe27d3a65674bd29ba3d32096	1228272	https://deb.debian.org/debian-security/pool/updates/main/s/shadow/passwd_4.17.4-2%2bdeb13u1_amd64.deb
 perl-base	amd64	5.40.1-6+deb13u1	perl	5.40.1-6+deb13u1	-	-	-
 procps	amd64	2:4.0.4-9	procps	2:4.0.4-9	4db90bb6776772fc52585d6b1fbfc52ec2a85480e1b4363b743fbb2ffa2a5375	882088	https://deb.debian.org/debian/pool/main/p/procps/procps_4.0.4-9_amd64.deb

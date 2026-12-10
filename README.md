@@ -10,6 +10,8 @@ Philo-B2 是面向《雾锁王国》（Enshrouded）专用服务器的独立社�
 
 正式 Egg 的[仓库镜像副本](Philo-B2-v1.1.0-egg.json)与 Release 字节一致；优先从正式发行页下载并核对 SHA-256。
 
+> 本维护分支的 `v1.1.1-rc1` 为未发布本地候选；正式部署仍使用 v1.1.0 Release。开发者见[候选验证流程](docs/v1.1.1-rc1-validation.md)。
+
 ## 主要功能
 
 | 功能 | 说明 |

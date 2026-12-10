@@ -224,5 +224,5 @@ class BuildInputTests(ShellTests):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.count(f"--build-context proton_material={self.work}"), 2)
         self.assertEqual(result.stdout.count("B2_DEBIAN_LOCK=debian-no-winbind.lock.tsv"), 2)
-        self.assertIn("--tag local/philo-b2:v1.1.0-rc1-no-winbind", result.stdout)
-        self.assertIn("--tag local/philo-b2-installer:v1.1.0-rc1-no-winbind", result.stdout)
+        self.assertIn("--tag local/philo-b2:v1.1.1-rc1-no-winbind", result.stdout)
+        self.assertIn("--tag local/philo-b2-installer:v1.1.1-rc1-no-winbind", result.stdout)

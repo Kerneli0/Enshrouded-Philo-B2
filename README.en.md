@@ -10,6 +10,8 @@ Philo-B2 is an independent community Egg and container-image project for Enshrou
 
 The [repository copy of the stable Egg](Philo-B2-v1.1.0-egg.json) is byte-identical to the release asset. Prefer the release and verify SHA-256.
 
+> This maintenance branch contains the unpublished local v1.1.1-rc1 candidate. Production installations must continue using the v1.1.0 release. See [candidate validation](docs/v1.1.1-rc1-validation.md).
+
 ## Features
 
 | Feature | Description |

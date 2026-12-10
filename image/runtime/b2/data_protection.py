@@ -12,6 +12,8 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 import stat
+import subprocess
+import sys
 import tarfile
 import tempfile
 import time
@@ -242,22 +244,65 @@ def retain_backups(root):
     if retained:
         print(f"B2_UPDATE: {retained} legacy/unverified protection archives or receipts retained; review .philo/backups if disk space is low",flush=True)
 
-def download_bootstrap(path,latch):
-    # Steam distributes a mutable bootstrap over HTTPS. Hash the retrieved
-    # archive for extraction integrity; no historical host digest is required.
-    req=urllib.request.Request(BOOTSTRAP_URL,headers={"User-Agent":"Philo-B2/1.0.2"})
+BOOTSTRAP_TIMEOUT=120
+BOOTSTRAP_CONNECT_TIMEOUT=15
+BOOTSTRAP_LIMIT=128*1024**2
+
+class BootstrapRedirect(urllib.request.HTTPRedirectHandler):
+    max_redirections=3
+    max_repeats=1
+    def redirect_request(self,req,fp,code,msg,headers,newurl):
+        need(newurl.startswith("https://"),"BOOTSTRAP_HTTPS")
+        return super().redirect_request(req,fp,code,msg,headers,newurl)
+
+def bootstrap_worker(path):
+    # A child isolates potentially blocking DNS, TLS and socket reads. The
+    # parent owns the wall-clock deadline and never publishes partial content.
+    version_path=Path("/opt/b2/version")
+    version=version_path.read_text().strip() if version_path.is_file() else "development"
+    need(re.fullmatch(r"[a-zA-Z0-9._-]{1,80}",version) is not None,"BOOTSTRAP_VERSION")
+    req=urllib.request.Request(BOOTSTRAP_URL,headers={"User-Agent":"Philo-B2/"+version})
     digest=hashlib.sha256();size=0
-    with urllib.request.urlopen(req,timeout=30) as response, path.open("xb") as out:
+    opener=urllib.request.build_opener(BootstrapRedirect())
+    with opener.open(req,timeout=BOOTSTRAP_CONNECT_TIMEOUT) as response, path.open("wb") as out:
         need(response.geturl().startswith("https://"),"BOOTSTRAP_HTTPS")
         while True:
-            need(not latch.requested,"UPDATE_CANCELLED")
             chunk=response.read(1024**2)
             if not chunk:break
-            size+=len(chunk);need(size<=128*1024**2,"BOOTSTRAP_SIZE")
+            size+=len(chunk);need(size<=BOOTSTRAP_LIMIT,"BOOTSTRAP_SIZE")
             out.write(chunk);digest.update(chunk)
         out.flush();os.fsync(out.fileno())
     need(size>0,"BOOTSTRAP_EMPTY")
     return digest.hexdigest()
+
+def download_bootstrap(path,latch):
+    need(not latch.requested,"UPDATE_CANCELLED")
+    need(not exists(path),"BOOTSTRAP_EXISTS")
+    fd,name=tempfile.mkstemp(prefix=".bootstrap-",dir=path.parent)
+    os.close(fd);tmp=Path(name);child=None
+    worker=("import sys; from pathlib import Path; sys.path.insert(0,sys.argv[1]); "
+            "from b2.data_protection import bootstrap_worker; print(bootstrap_worker(Path(sys.argv[2])))")
+    try:
+        deadline=time.monotonic()+BOOTSTRAP_TIMEOUT
+        child=subprocess.Popen([sys.executable,"-I","-B","-c",worker,str(Path(__file__).resolve().parent.parent),str(tmp)],
+            stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+        while child.poll() is None:
+            need(not latch.requested,"UPDATE_CANCELLED")
+            need(time.monotonic()<deadline,"BOOTSTRAP_TIMEOUT")
+            time.sleep(.05)
+        need(not latch.requested,"UPDATE_CANCELLED")
+        need(time.monotonic()<deadline,"BOOTSTRAP_TIMEOUT")
+        raw=child.stdout.read(128)
+        need(child.returncode==0 and re.fullmatch(rb"[0-9a-f]{64}\n",raw) is not None,"BOOTSTRAP_DOWNLOAD")
+        # Exclusive publication, no overwrite of a competing file.
+        os.link(tmp,path,follow_symlinks=False)
+        tmp.unlink();u.sync_dir(path.parent)
+        return raw.decode().strip()
+    finally:
+        if child is not None:
+            if child.poll() is None:child.kill();child.wait()
+            child.stdout.close()
+        tmp.unlink(missing_ok=True)
 
 def move(src,dst):
     need(not exists(dst),"TRANSACTION_COLLISION")

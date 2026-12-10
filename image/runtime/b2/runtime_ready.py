@@ -18,8 +18,77 @@ def safe_child(volume,path):
         return config.safe_dir(volume,str(path.relative_to(volume)))
     except (ValueError,config.ConfigError):raise RuntimePreparationError("VOLUME_SUBPATH") from None
 
+# Only generations created by this version are eligible for retention.
+HISTORY_COUNT=16
+HISTORY_BYTES=128*1024**2
+MANAGED=re.compile(r"managed-v1-[a-z0-9_]{8}")
+
+HISTORY_LOG="enshrouded_server.log"
+HISTORY_RECEIPT=".philo-generation"
+
+def history_record(name):
+    return ("philo-log-generation-1 "+name+"\n").encode("ascii")
+
+def managed_generation(history_fd,name):
+    """Open a recognized generation by dirfd, never follow a link."""
+    if not MANAGED.fullmatch(name):return None
+    fd=os.open(name,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=history_fd)
+    try:
+        st=os.fstat(fd)
+        if st.st_dev!=os.fstat(history_fd).st_dev:return None
+        if set(os.listdir(fd))!={HISTORY_LOG,HISTORY_RECEIPT}:return None
+        receipt=os.open(HISTORY_RECEIPT,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=fd)
+        try:
+            r=os.fstat(receipt);expected=history_record(name)
+            if not stat.S_ISREG(r.st_mode) or r.st_nlink!=1 or r.st_dev!=st.st_dev or r.st_size!=len(expected):return None
+            if os.read(receipt,len(expected)+1)!=expected:return None
+        finally:os.close(receipt)
+        log=os.stat(HISTORY_LOG,dir_fd=fd,follow_symlinks=False)
+        if not stat.S_ISREG(log.st_mode) or log.st_nlink!=1 or log.st_dev!=st.st_dev:return None
+        result=(fd,config.stamp(st),config.stamp(log),log.st_size)
+        fd=None
+        return result
+    finally:
+        if fd is not None:os.close(fd)
+
+def prune_history(history):
+    # Retention is best effort. Missing/malformed receipts, unexpected files,
+    # legacy generations, links and mounts are retained for manual review.
+    fd=os.open(history,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try:
+        candidates=[]
+        for name in os.listdir(fd):
+            try:
+                if os.path.ismount(history/name) or os.path.ismount(history/name/HISTORY_LOG):continue
+                record=managed_generation(fd,name)
+                if record is None:continue
+                generation,stamp,log_stamp,size=record
+                try:candidates.append((os.fstat(generation).st_mtime_ns,name,stamp,log_stamp,size))
+                finally:os.close(generation)
+            except OSError:continue
+        size=sum(x[4] for x in candidates);count=len(candidates)
+        for _,name,stamp,log_stamp,bytes_used in sorted(candidates):
+            if count<=HISTORY_COUNT and size<=HISTORY_BYTES:break
+            try:
+                if os.path.ismount(history/name) or os.path.ismount(history/name/HISTORY_LOG):continue
+                record=managed_generation(fd,name)
+                if record is None:continue
+                generation,current,current_log,_=record
+                try:
+                    if current!=stamp or current_log!=log_stamp:continue
+                    if config.stamp(os.stat(name,dir_fd=fd,follow_symlinks=False))!=stamp:continue
+                    if config.stamp(os.stat(HISTORY_LOG,dir_fd=generation,follow_symlinks=False))!=log_stamp:continue
+                    os.unlink(HISTORY_LOG,dir_fd=generation)
+                    os.unlink(HISTORY_RECEIPT,dir_fd=generation)
+                    os.fsync(generation)
+                    os.rmdir(name,dir_fd=fd);os.fsync(fd)
+                    count-=1;size-=bytes_used
+                finally:os.close(generation)
+            except OSError:continue
+    finally:os.close(fd)
+
 def prepare_log(volume,directory):
-    # Preserve a previous generation, without tailing or unlinking its content.
+    # Preserve the previous log first; only prune recognized older generations.
     try:
         directory=safe_child(volume,directory)
         directory.mkdir(parents=True,exist_ok=True,mode=0o750)
@@ -31,9 +100,17 @@ def prepare_log(volume,directory):
         history=safe_child(volume,directory/".b2-history")
         history.mkdir(mode=0o750,exist_ok=True)
         need(safe_child(volume,history)==history,"LOG_HISTORY_PATH")
-        generation=Path(tempfile.mkdtemp(prefix="generation-",dir=history))
+        generation=Path(tempfile.mkdtemp(prefix="managed-v1-",dir=history))
         os.rename(path,generation/path.name)
         config.sync_dir(generation);config.sync_dir(history);config.sync_dir(directory)
+        # A crash before writing the receipt leaves an unrecognized generation,
+        # which is intentionally retained. Retention failure must not stop play.
+        try:
+            with (generation/HISTORY_RECEIPT).open("xb") as receipt:
+                receipt.write(history_record(generation.name));receipt.flush();os.fsync(receipt.fileno())
+            config.sync_dir(generation)
+            prune_history(history)
+        except OSError:pass
         return path
     except OSError:raise RuntimePreparationError("LOG_PREPARATION_FAILED") from None
 

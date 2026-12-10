@@ -4,7 +4,8 @@ set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 command -v docker >/dev/null || { echo "Docker Engine is required for the actual build." >&2; exit 127; }
 command -v python3 >/dev/null
-version=v1.1.0-rc1
+version=$(cat image/VERSION)
+[[ $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+-rc[0-9]+$ ]] || { echo "Invalid candidate version" >&2; exit 2; }
 proton=11-16
 debian_lock=image/base/debian.lock.tsv
 for option in "$@"; do
@@ -34,6 +35,7 @@ sys.path.insert(0,"/opt/b2")
 from b2 import config, data_protection, preflight, runtime_ready, update
 role=sys.argv[1]
 expected=json.loads(sys.argv[2])
+if pathlib.Path("/opt/b2/version").read_text().strip()!=sys.argv[3]:raise SystemExit("VERSION_FILE")
 rows=subprocess.check_output(["dpkg-query","-W","-f=${db:Status-Status}\\t${Package}\\t${Architecture}\\t${Version}\\n"],text=True)
 actual=sorted(row.split("\t")[1:] for row in rows.splitlines() if row.startswith("installed\t"))
 if actual!=expected:raise SystemExit("PACKAGE_INVENTORY_DRIFT")
@@ -109,7 +111,7 @@ for role,tag in (("runtime",runtime),("installer",installer)):
     if (cfg.get("User"),cfg.get("WorkingDir"))!=expectation:raise SystemExit("USER_OR_WORKDIR "+role)
     if role=="runtime" and (cfg["Entrypoint"]!=["/usr/bin/tini","-g","--"] or cfg["Cmd"]!=["/usr/bin/python3","-I","-B","/opt/b2/supervisor.py"]):raise SystemExit("ENTRYPOINT")
     if role=="installer" and cfg.get("Entrypoint"):raise SystemExit("INSTALLER_ENTRYPOINT")
-    subprocess.run(["docker","run","--rm","--network","none","--entrypoint","/usr/bin/python3","-i",tag,"-I","-B","-",role,json.dumps(inventory)],input=smoke,text=True,check=True)
+    subprocess.run(["docker","run","--rm","--network","none","--entrypoint","/usr/bin/python3","-i",tag,"-I","-B","-",role,json.dumps(inventory),version],input=smoke,text=True,check=True)
     if role=="runtime":
         verify_tini_signal(tag)
     print("PHILO_IMAGE "+role+" "+tag+" "+meta["Id"],flush=True)

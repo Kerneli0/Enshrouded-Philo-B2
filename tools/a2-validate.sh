@@ -143,7 +143,7 @@ sdk_failed=0
 for group in "${build_groups[@]}"; do
     phase="$group-build"
     args=()
-    tag=v1.1.0-rc1
+    tag=$(cat image/VERSION)
     case "$group" in
         control) args+=(--proton=11-9); tag+=-proton11-9 ;;
         no-winbind) args+=(--no-winbind); tag+=-no-winbind ;;

@@ -159,7 +159,12 @@ def run_lifecycle(command, latch, *, safe_line=None, safe_probe=None, signal_gua
                 if not timed_out and now-latch.requested_at >= stop_timeout:
                     timed_out = True
                     emit("B2_STOP_TIMEOUT SAVE_UNVERIFIED")
-                if safe and rc is None and not attempted and (signal_guard is None or signal_guard(child.pid)):
+                if safe and rc is None and not attempted and not timed_out and (signal_guard is None or signal_guard(child.pid)):
+                    # A slow external guard must not extend the stop deadline.
+                    if time.monotonic()-latch.requested_at >= stop_timeout:
+                        timed_out = True
+                        emit("B2_STOP_TIMEOUT SAVE_UNVERIFIED")
+                        continue
                     attempted = True
                     try:
                         if os.getpgid(child.pid) != child.pid:

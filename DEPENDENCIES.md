@@ -1,18 +1,20 @@
 # 构建与依赖说明
 
-适用于 v1.1.0 冻结的 R6 构建源码；正式公开镜像采用已经验收的原 R6 构建。此页是开发者复验指南，不是服主部署指南。现有脚本仍生成 RC1 本地标签；不得将重新构建的制品直接视为已发布镜像。普通部署请使用 [Release](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.0) 的正式 Egg 与 GHCR 镜像。v1.0.2 的历史构建说明随该标签保存。
+本维护分支为 v1.1.1-rc1 本地候选，尚未实构建或放行。v1.1.0 正式公开镜像仍采用已经验收的 R6 构建，历史依赖与源码见正式 Release。此页是开发者复验指南，不是服主部署指南。不得将重新构建的制品直接视为已发布镜像。普通部署请使用 [Release](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.0) 的正式 Egg 与 GHCR 镜像。v1.0.2 的历史构建说明随该标签保存。
 
 ## 构建输入
 
 Linux amd64、Docker Engine、BuildKit/buildx、Bash、Python 3.11 或更新版本。在构建客户端获取 Proton 归档需 curl。A2 使用 BuildKit 和 Buildx 0.13 或更新版本及独立的 `docker-container` 构建器。普通 `docker` 驱动搭配经典镜像存储无法使用 OCI exporter。A2 在启动阶段记录构建器缓存，再用小镜像实测 OCI 导出与 Docker 加载。Dockerfile 固定官方 Dockerfile frontend 摘要及 Debian 13.8-slim 的 amd64 manifest 摘要。
 
-- `image/base/debian.lock.tsv` 记录最终 164 个 Debian 软件包的版本、架构及对应源码版本。其中 89 条新增或升级记录固定下载地址、长度和 SHA-256，来自 Debian 官方签名的 trixie、trixie-updates 与 trixie-security 索引。其余包由官方基础镜像摘要固定。
+- `image/base/debian.lock.tsv` 记录最终 164 个 Debian 软件包的版本、架构及对应源码版本。其中 91 条新增或升级记录固定下载地址、长度和 SHA-256，来自 Debian 官方签名的 trixie、trixie-updates 与 trixie-security 索引。其余包由官方基础镜像摘要固定。
 - 取件阶段用固定哈希的 Debian CA 包引导 HTTPS 验证，从官方仓库下载锁定文件。镜像站取件失败时，在锁定日期的 Debian Snapshot 查找相同文件。安装阶段关闭网络，验证包名、架构、版本、长度和摘要，以本地归档安装，并核对完整 dpkg 软件包清单。
 - `image/base/proton.lock.tsv` 固定 GE-Proton11-16 和 GE-Proton11-9 的源码提交及 x86_64 归档 SHA-512。`build.sh` 在客户端取得官方归档，也可用 `PHILO_PROTON_DIR` 指定专用目录。Buildx 通过本地 `proton_material` 上下文传入归档，Dockerfile 在 `--network=none` 阶段重验 SHA-512，再应用保留 Steam 接口的 lsteamclient 兼容调整并验证 Python 语法。保留原始发行和源码许可证。
-- `image/base/debian-no-winbind.lock.tsv` 用于裁剪试验。从原始顶层请求移除 `winbind` 后重新求解，得到 67 条新增或升级及 142 项完整 Debian 清单。`--no-winbind` 选择该锁表，两张试验镜像标签均带 `-no-winbind`。正式采用前应在隔离实例复测 Proton、认证、联机、停服保存与重连。
+- `image/base/debian-no-winbind.lock.tsv` 用于裁剪试验。从原始顶层请求移除 `winbind` 后重新求解，得到 69 条新增或升级及 142 项完整 Debian 清单。`--no-winbind` 选择该锁表，两张试验镜像标签均带 `-no-winbind`。正式采用前应在隔离实例复测 Proton、认证、联机、停服保存与重连。
 - SteamCMD 和 Windows 专用服务器 App 2278520 由安装流程通过官方渠道取得。安装流程记录实际游戏 build，下载的 SteamCMD bootstrap 在传递给解包步骤时校验当次下载的 SHA-256；该摘要由同次下载计算，不是独立的上游固定摘要证明。
 
 更新依赖时，用当前签名的 Debian 稳定版和安全索引重新解析受支持 amd64 基础镜像的完整清单，再更新锁表、CA 引导和快照来源等对应输入。以两个镜像角色的实际安装清单及同条件扫描为准。[第三方源码与许可](THIRD-PARTY.md)
+
+候选新增 OpenSSL 3.5.10-1~deb13u1 三包锁定。对应最终包清单的[源码定位索引](docs/DEBIAN-SOURCES-v1.1.1-rc1.tsv)是从锁表生成的，非实际镜像完整历史层证据；需在实际构建后补齐对应源码和物料清单。独立 VM 施工见 [维护候选验收](docs/v1.1.1-rc1-validation.md)。
 
 ## 本地候选构建
 
@@ -23,7 +25,7 @@ bash build-check.sh
 bash build-check.sh --no-winbind
 ```
 
-建立 Proton 对照时先验证 11-9，再构建 11-16 默认候选和裁剪试验镜像。R6 定向复验直接构建 11-16 默认双镜像。脚本检查两个目标的平台、入口、用户、信号、共同构建摘要、安装包及兼容层。实构建和冒烟均通过时输出 `PHILO_BUILD_PASS`。默认开发标签为 `local/philo-b2:v1.1.0-rc1`、`local/philo-b2-installer:v1.1.0-rc1`，对照标签另加 `-proton11-9`。脚本按示例用 `bash` 或 `sh` 调用。
+建立 Proton 对照时先验证 11-9，再构建 11-16 默认候选和裁剪试验镜像。R6 定向复验直接构建 11-16 默认双镜像。脚本检查两个目标的平台、入口、用户、信号、共同构建摘要、安装包及兼容层。实构建和冒烟均通过时输出 `PHILO_BUILD_PASS`。默认开发标签为 `local/philo-b2:v1.1.1-rc1`、`local/philo-b2-installer:v1.1.1-rc1`，对照标签另加 `-proton11-9`。脚本按示例用 `bash` 或 `sh` 调用。
 
 ```bash
 PYTHONPATH=image:tests python3 -B -m unittest discover -s tests

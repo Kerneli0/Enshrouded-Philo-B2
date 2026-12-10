@@ -50,7 +50,7 @@ COPY base/$B2_DEBIAN_LOCK /opt/b2/dependencies/debian.lock.tsv
 COPY base/proton.lock.tsv /opt/b2/dependencies/
 
 ARG B2_SOURCE_SHA
-ARG B2_VERSION=v1.1.0-rc1
+ARG B2_VERSION
 COPY LICENSE /opt/b2/LICENSE
 COPY licenses/ /opt/b2/licenses/
 COPY runtime/b2/config.py /opt/b2/b2/config.py
@@ -66,7 +66,7 @@ COPY installer/install.sh /opt/b2/install.sh
 COPY installer/update-entry.py /opt/b2/update-entry.py
 COPY schema/enshrouded-config.zh-CN.json /opt/b2/schema/enshrouded-config.zh-CN.json
 COPY schema/native-template.sanitized.json /opt/b2/schema/native-template.sanitized.json
-RUN case "$B2_SOURCE_SHA" in *[!0-9a-f]*|'') exit 1;; esac; test "${#B2_SOURCE_SHA}" = 64 && printf '%s\n' "$B2_SOURCE_SHA" > /opt/b2/release-id && chown -R 0:0 /opt/b2 && chmod 0555 /opt/b2/launch-game.sh /opt/b2/install.sh && chmod -R a-w,a+rX /opt/b2
+RUN case "$B2_VERSION" in *[!a-zA-Z0-9._-]*|'') exit 1;; esac; case "$B2_SOURCE_SHA" in *[!0-9a-f]*|'') exit 1;; esac; test "${#B2_SOURCE_SHA}" = 64 && printf '%s\n' "$B2_SOURCE_SHA" > /opt/b2/release-id && printf '%s\n' "$B2_VERSION" > /opt/b2/version && chown -R 0:0 /opt/b2 && chmod 0555 /opt/b2/launch-game.sh /opt/b2/install.sh && chmod -R a-w,a+rX /opt/b2
 ENV LD_PRELOAD="" LD_AUDIT="" LD_LIBRARY_PATH="" PYTHONPATH="" PYTHONHOME="" BASH_ENV="" ENV="" WINEPREFIX=""
 ENV USER=container HOME=/home/container LANG=en_US.UTF-8 GE_PROTON_VERSION=$B2_PROTON_VERSION
 ENV PROTON_PATH=/opt/proton UMU_ID=0 WINEDEBUG=-all

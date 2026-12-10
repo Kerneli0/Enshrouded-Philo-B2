@@ -32,7 +32,7 @@ class BuildContractTests(unittest.TestCase):
         lines = proc.stdout.splitlines()
         self.assertEqual(len(lines), 2, lines)
         for target, tag, line in zip(("runtime", "installer"),
-                                     ("local/philo-b2:v1.1.0-rc1", "local/philo-b2-installer:v1.1.0-rc1"), lines):
+                                     ("local/philo-b2:v1.1.1-rc1", "local/philo-b2-installer:v1.1.1-rc1"), lines):
             self.assertIn(f"--target {target}", line)
             self.assertIn(f"--tag {tag}", line)
             self.assertIn("--platform linux/amd64", line)

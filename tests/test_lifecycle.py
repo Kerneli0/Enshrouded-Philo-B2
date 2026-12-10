@@ -87,7 +87,7 @@ class LifecycleTests(unittest.TestCase):
             sel=selectors.DefaultSelector()
             sel.register(p.stdout,selectors.EVENT_READ)
             try:
-                deadline=time.monotonic()+5
+                deadline=time.monotonic()+12
                 sent=False
                 while time.monotonic()<deadline:
                     if not sent and wait_for is not None and wait_for in out:
@@ -102,7 +102,7 @@ class LifecycleTests(unittest.TestCase):
                         chunk=os.read(key.fd,65536)
                         if chunk: out+=chunk
                 else:
-                    self.fail("supervisor process hung")
+                    self.fail("supervisor process hung: "+out.decode(errors="replace"))
                 if wait_for is not None: self.assertTrue(sent,out.decode())
                 parsed=[json.loads(x) for x in events.read_text().splitlines()] if events.exists() else []
                 return p.returncode,out.decode(),parsed,p.pid

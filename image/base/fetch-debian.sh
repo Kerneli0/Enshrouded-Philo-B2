@@ -39,7 +39,13 @@ while IFS="$tab" read -r package arch version source source_version digest size 
     path="$destination/$package.deb"
     if ! [ -f "$path" ] || ! printf '%s  %s\n' "$digest" "$path" | sha256sum -c --status --strict -; then
         rm -f "$path"
-        fetch "https://snapshot.debian.org/archive/$archive/20261202T120000Z/${url#https://deb.debian.org/$archive/}" "$path" "SHA256:$digest"
+        snapshot=20261202T120000Z
+        # A4 OpenSSL update postdates the original frozen snapshot. The live
+        # signed-index URL remains primary; snapshot fallback is hash-bound.
+        case "$source:$source_version" in
+            openssl:3.5.10-1~deb13u1) snapshot=20261209T120000Z ;;
+        esac
+        fetch "https://snapshot.debian.org/archive/$archive/$snapshot/${url#https://deb.debian.org/$archive/}" "$path" "SHA256:$digest"
     fi
     test "$(stat -c %s "$path")" = "$size"
     printf '%s  %s\n' "$digest" "$path" | sha256sum -c --strict -

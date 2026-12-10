@@ -14,7 +14,8 @@ while (( $# )); do
     esac
     shift
 done
-version=v1.1.0-rc1
+version=$(cat "$root/image/VERSION")
+[[ $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+-rc[0-9]+$ ]] || { echo "Invalid candidate version" >&2; exit 2; }
 if [[ $proton == 11-9 ]]; then
     version+=-proton11-9
 fi
