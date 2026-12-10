@@ -13,7 +13,8 @@ class BuildCheckTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             fake=Path(td)/"docker"
             fake.write_text("#!/bin/sh\nexit 42\n");fake.chmod(0o755)
-            p=subprocess.run(["bash",str(script)],env={**os.environ,"PATH":td+":"+os.environ["PATH"]},
+            p=subprocess.run(["bash",str(script)],env={**os.environ,"PATH":td+":"+os.environ["PATH"],
+                                                        "PHILO_PROTON_DIR":td},
                              capture_output=True,text=True)
-            self.assertNotEqual(p.returncode,0)
+            self.assertEqual(p.returncode,42)
             self.assertNotIn("PHILO_BUILD_PASS",p.stdout)

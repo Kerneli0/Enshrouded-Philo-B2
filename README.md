@@ -4,7 +4,7 @@
 
 Philo-B2 为 Pterodactyl（翼龙面板）提供《雾锁王国》（Enshrouded）的 Egg 和 Linux amd64 容器镜像。导入 Egg 即可通过面板安装、运行和维护专用服务器，适用于新装和已有世界的迁移。
 
-[下载 Egg 与发行附件](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases) · [v1.0.2 部署指南](docs/部署指南.md) · [维护手册](OPERATIONS.md)
+[下载 v1.1.0 Egg 与发行附件](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.0) · [v1.1.0 部署指南](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.0/Philo-B2-v1.1.0-deployment-zh-CN.md) · [v1.0.2 部署指南](https://github.com/Kerneli0/Enshrouded-Philo-B2/blob/v1.0.2/docs/部署指南.md) · [维护手册](OPERATIONS.md)
 
 ## 能做什么
 

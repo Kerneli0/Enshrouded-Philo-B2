@@ -4,6 +4,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shlex
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -16,6 +17,22 @@ EGG = ROOT / "Philo-B2-v1.0.2-egg.json"
 TEMPLATE = ROOT / "image/schema/native-template.sanitized.json"
 
 class PublicEgg(unittest.TestCase):
+    def test_rc1_keeps_the_published_egg_contract_and_matches_the_image_command(self):
+        baseline = json.loads(EGG.read_text())
+        candidate = json.loads((ROOT / "Philo-B2-v1.1.0-rc1-egg.json").read_text())
+        self.assertEqual(list(candidate["docker_images"].values()), ["~local/philo-b2:v1.1.0-rc1"])
+        install = candidate["scripts"]["installation"]
+        self.assertEqual(install["container"], "local/philo-b2-installer:v1.1.0-rc1")
+        self.assertEqual(len(candidate["variables"]), 27)
+        dockerfile = (ROOT / "image/Dockerfile").read_text()
+        runtime = dockerfile.split("FROM common AS runtime", 1)[1].split("FROM common AS installer", 1)[0]
+        cmd, = [json.loads(line.removeprefix("CMD ")) for line in runtime.splitlines() if line.startswith("CMD ")]
+        self.assertEqual(shlex.split(candidate["startup"]),cmd)
+        for key in ("_comment", "name", "docker_images", "startup"):
+            baseline[key] = candidate[key]
+        baseline["scripts"]["installation"]["container"] = install["container"]
+        self.assertEqual(baseline, candidate)
+
     def test_ptdl_v2_native_installer_and_core_vars(self):
         egg=json.loads(EGG.read_text())
         self.assertEqual(egg["meta"]["version"],"PTDL_v2")
@@ -185,6 +202,15 @@ class PublicRuntime(unittest.TestCase):
         self.assertEqual(json.loads((self.root/"enshrouded_server.json").read_text())["queryPort"],28601)
         self.assertIn("B2_INSTALL_OK BUILD_ID="+str(BUILD+5),self.lines)
         self.assertNotIn("B2_READY: HostOnline",self.lines) # real lifecycle alone may report online
+
+    def test_internal_proton_prefix_keeps_the_exact_linux_path(self):
+        old = self.root/".steam/CompatData/2278520"
+        old.mkdir(parents=True)
+        (old/"keep").write_text("old prefix")
+        self.module().runtime_ready.prepare_prefix(self.root)
+        self.assertTrue((self.root/".steam/compatdata/2278520").is_dir())
+        self.assertEqual((old/"keep").read_text(),"old prefix")
+
     def test_native_restored_state_mode_750_starts_and_preserves_data(self):
         installed(self.root)
         config.create_initial_config(self.root)
@@ -230,7 +256,33 @@ class PublicRuntime(unittest.TestCase):
 
     def test_uninstalled_asset_refused_before_launch(self):
         rc,game=self.exercise()
-        self.assertNotEqual(rc,0);game.assert_not_called()
+        self.assertEqual(rc,78)
+        self.assertIn("B2_START_FAILED NOT_INSTALLED",self.lines)
+        game.assert_not_called()
+
+    def test_unsafe_manifest_parent_is_distinct_from_uninstalled(self):
+        outside=self.root/"unsafe-target";outside.mkdir()
+        (self.root/"steamapps").symlink_to(outside,target_is_directory=True)
+        rc,game=self.exercise()
+        self.assertEqual(rc,78)
+        self.assertIn("B2_START_FAILED UNSAFE_PARENT",self.lines)
+        game.assert_not_called()
+
+    def test_inaccessible_manifest_is_distinct_from_uninstalled(self):
+        manifest=self.root/"steamapps/appmanifest_2278520.acf"
+        manifest.parent.mkdir()
+        manifest.write_bytes(b"installed but inaccessible")
+        lstat=os.lstat
+        def denied(path,*args,**kwargs):
+            if path==manifest or path==str(manifest):
+                raise PermissionError("manifest search denied")
+            return lstat(path,*args,**kwargs)
+        with patch.object(os,"lstat",side_effect=denied), patch.object(Path,"lstat",autospec=True,side_effect=denied):
+            rc,game=self.exercise()
+        self.assertEqual(rc,78)
+        self.assertIn("B2_START_FAILED FILE_IO",self.lines)
+        game.assert_not_called()
+
     def test_auto_update_and_stop_before_game(self):
         installed(self.root)
         self.env.update(AUTO_UPDATE="1",VALIDATE="1")

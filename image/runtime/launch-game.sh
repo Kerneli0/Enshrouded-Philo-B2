@@ -5,7 +5,6 @@ trap '' INT TERM
 cd /home/container
 export HOME=/home/container
 export PROTON_PATH=/opt/proton
-export GE_PROTON_VERSION=11-9
 export STEAM_COMPAT_CLIENT_INSTALL_PATH=/home/container/steamcmd
 export STEAM_COMPAT_DATA_PATH=/home/container/.steam/compatdata/2278520
 export WINEDEBUG=-all UMU_ID=0

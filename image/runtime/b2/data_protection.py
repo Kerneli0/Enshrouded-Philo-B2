@@ -74,10 +74,9 @@ def protected_paths(root):
     if exists(cfg):
         try:
             data = config.strict(config.read_config(cfg)[0])
-            result += [config.safe_dir(root, data.get(k,default)) for k,default in (("saveDirectory","./savegame"),("logDirectory","./logs"))]
+            result += config.validate_paths(data,root)
         except (config.ConfigError, KeyError):
             raise u.UpdateError("UNSAFE_CONFIG_PATH") from None
-    need(not any(q.is_relative_to(root/".philo") for q in result), "CONFIG_PATH_OVERLAP")
     result += [q for q in (root/"steamapps/compatdata",root/"Steam/steamapps/compatdata") if exists(q)]
     return result
 
@@ -90,7 +89,7 @@ def asset_name(name, root, protected):
              and (name == "Steam" or name.casefold() not in PROTECTED)
              and not name.casefold().startswith(("proton-prefix", "wineprefix")), "PROTECTED_ASSET")
     p = root/name
-    need(not any(p.is_relative_to(q) or q.is_relative_to(p) for q in protected), "ASSET_DATA_OVERLAP")
+    need(not any(config.paths_overlap(p,q) for q in protected), "ASSET_DATA_OVERLAP")
     return p
 
 def names_ok(names, root, protected):
@@ -100,11 +99,23 @@ def names_ok(names, root, protected):
         asset_name(name, root, protected)
     return names
 
-def sweep(path):
+def sweep(path, *, legacy_sdk=False):
     """Never follow symlinks, devices or cross-filesystem directory mounts."""
     dev = path.parent.stat().st_dev
+    legacy_alias = path/"steamservice.so" if legacy_sdk else None
     def walk(p):
         s = p.lstat()
+        if p == legacy_alias and stat.S_ISLNK(s.st_mode):
+            # The old community entrypoint created this exact sibling alias.
+            # Omit it from the old inventory so the journal can replace the
+            # SDK directory intact and restore it intact on interruption.
+            client = path/"steamclient.so"
+            need(s.st_dev == dev and os.readlink(p) == client.name and exists(client),
+                 "UNSAFE_ASSET_OR_SAVE")
+            target = client.lstat()
+            need(target.st_dev == dev and stat.S_ISREG(target.st_mode) and target.st_nlink == 1,
+                 "UNSAFE_ASSET_OR_SAVE")
+            return
         need(s.st_dev == dev and (stat.S_ISREG(s.st_mode) or stat.S_ISDIR(s.st_mode)),
              "UNSAFE_ASSET_OR_SAVE")
         if stat.S_ISREG(s.st_mode):
@@ -115,18 +126,21 @@ def sweep(path):
                 yield from walk(child)
     yield from walk(path)
 
-def inventory(root, names):
-    return sorted(str(p.relative_to(root)) for n in names for p,_ in sweep(root/n))
+def inventory(root, names, *, legacy_sdks=False):
+    return sorted(str(p.relative_to(root)) for n in names
+                  for p,_ in sweep(root/n,legacy_sdk=legacy_sdks and n in SDK))
 
 def backup_world(root):
     """Archive config and both default/custom world paths, then read back each file."""
-    paths = protected_paths(root)
+    protected_paths(root)
     cfg = root/"enshrouded_server.json"
-    if exists(cfg):
-        data = config.strict(config.read_config(cfg)[0])
-        paths = [root/"savegame", config.safe_dir(root,data.get("saveDirectory","./savegame"))]
-    else:
-        paths = [root/"savegame"]
+    try:
+        paths = [config.safe_dir(root,"./savegame",case_insensitive=True)]
+        if exists(cfg):
+            data = config.strict(config.read_config(cfg)[0])
+            paths.append(config.safe_dir(root,data.get("saveDirectory","./savegame"),case_insensitive=True))
+    except config.ConfigError:
+        raise u.UpdateError("UNSAFE_CONFIG_PATH") from None
     paths = sorted(set(p for p in [cfg,*paths] if exists(p)))
     paths = [p for p in paths if not any(q != p and p.is_relative_to(q) for q in paths)]
     if not paths:return None
@@ -357,7 +371,7 @@ def finish(root,work,journal):
             if exists(src):
                 need(u.real_dir(src.parent),"RECOVERY_PARENT")
                 # Entries were enumerated before the swap; validate again on replay.
-                for _ in sweep(src):pass
+                for _ in sweep(src,legacy_sdk=name.as_posix() in SDK):pass
                 move(src,dst)
             else:need(exists(dst),"RECOVERY_REQUIRED")
         print("B2_UPDATE: untracked or retired assets retained in .philo/recovered-assets",flush=True)
@@ -438,7 +452,7 @@ def commit(root,work,target,latch):
             need(case_alias.get(name.casefold(),name)==name,"ASSET_CASE_ALIAS")
     new_inventory={"roots":new_names,"paths":inventory(stage,new_names)}
     old=[n for n in names if exists(root/n)]
-    old_paths=set(inventory(root,old))
+    old_paths=set(inventory(root,old,legacy_sdks=True))
     preserve=bool(old_paths and known is None)
     untracked=untracked_paths(old_paths,known["paths"],retired) if known is not None else []
     # Flush downloaded regular files and directory entries before publishing
@@ -496,6 +510,46 @@ def seed_stage(root,stage,state,target_size):
                         "target_build":proof["buildid"],"target_depot_manifest":depot,"proof":proof})
     return True
 
+def retain_steam_diagnostics(root,work,*,failed=False):
+    """Keep bounded private Steam tails before the disposable stage is retired."""
+    try:
+        attempts=sorted((work/"state").glob("steam-*.log"))
+        if failed:
+            logs=attempts+sorted((work/"metadata-state").glob("metadata-*.log"))
+            if not logs:return
+            logs=[max(logs,key=lambda p:p.stat().st_mtime_ns)]
+            filename="last-update-error.log"
+        elif len(attempts)==2:
+            logs=attempts
+            filename="last-steam-retry.log"
+        else:
+            return
+        destination=control(root)/filename
+        fd,name=tempfile.mkstemp(dir=destination.parent,prefix=".steam-diagnostic-")
+        try:
+            with os.fdopen(fd,"wb") as out:
+                limit=16*1024
+                for log in logs:
+                    try:
+                        with u.regular(log,u.MAX_LOG) as f:
+                            f.seek(max(0,os.fstat(f.fileno()).st_size-limit))
+                            tail=f.read(limit)
+                    except (OSError,u.UpdateError):
+                        if failed:raise
+                        tail=b"[SteamCMD output unavailable]"
+                    if not failed:
+                        tail=f"=== {log.name} ===\n".encode("utf-8",errors="backslashreplace")+tail+b"\n"
+                    out.write(tail)
+                out.flush()
+                os.fsync(out.fileno())
+            os.replace(name,destination)
+        finally:
+            Path(name).unlink(missing_ok=True)
+        print(f"B2_UPDATE: diagnostic retained at .philo/{filename}",flush=True)
+    except (OSError,u.UpdateError):
+        pass
+
+
 def update_game_locked(root, *, mode, validate, latch):
     need(mode in ("install","repair","auto") and validate in ("0","1"),"UPDATE_ARGS")
     recover(root)
@@ -540,28 +594,17 @@ def update_game_locked(root, *, mode, validate, latch):
         seeded=seed_stage(root,stage,state,target_size)
         if not seeded:require_space(root,target_size+u.PUBLIC_DISK_RESERVE)
         print("B2_UPDATE: downloading and verifying game assets",flush=True)
-        u.run(stage,state,latch,expected_build=target["buildid"],expected_depot=target["depot_manifest"],
-              validate=validate,kind="refresh" if seeded else "install",
-              bootstrap_archive=None if seeded else archive,bootstrap_sha=sha,public_stage=True)
+        try:
+            u.run(stage,state,latch,expected_build=target["buildid"],expected_depot=target["depot_manifest"],
+                  validate=validate,kind="refresh" if seeded else "install",
+                  bootstrap_archive=None if seeded else archive,bootstrap_sha=sha,public_stage=True)
+        finally:
+            retain_steam_diagnostics(root,work)
         proof=commit(root,work,target,latch)
         config.create_initial_config(root)
         return proof
     except (u.UpdateError,OSError,ValueError):
-        # Keep a bounded diagnostic log, not a failed multi-gigabyte download.
-        # Only Steam console output, never the game configuration or passwords.
-        try:
-            logs=sorted((work/"state").glob("steam-*.log"))+sorted((work/"metadata-state").glob("metadata-*.log"))
-            if logs:
-                newest=max(logs,key=lambda p:p.stat().st_mtime_ns)
-                with u.regular(newest,u.MAX_LOG) as f:
-                    f.seek(max(0,newest.stat().st_size-16384));tail=f.read()
-                fd,name=tempfile.mkstemp(dir=control(root),prefix=".error-")
-                try:
-                    with os.fdopen(fd,"wb") as out:out.write(tail);out.flush();os.fsync(out.fileno())
-                    os.replace(name,control(root)/"last-update-error.log")
-                finally:Path(name).unlink(missing_ok=True)
-                print("B2_UPDATE: diagnostic retained at .philo/last-update-error.log",flush=True)
-        except (OSError,u.UpdateError):pass
+        retain_steam_diagnostics(root,work,failed=True)
         raise
     finally:
         # Failed downloads never touch the live assets. If a swap began, leave

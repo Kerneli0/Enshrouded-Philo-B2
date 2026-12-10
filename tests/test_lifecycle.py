@@ -222,7 +222,7 @@ finally:
         self.assertIn("B2_RESIDUAL_GROUP",log)
         self.assertIn("B2_PROCESS_DRAIN_COMPLETE observed=1",log)
         self.assertIn("B2_NO_LIVE_RESIDUAL_PROCESSES",log)
-        self.assertIn("outcome=STOPPED_DRAINED runner_rc=0 exit=0 save=SAVE_UNVERIFIED",log)
+        self.assertIn("outcome=STOPPED_DRAINED runner_rc=0 exit=0 save=SAVE_STATUS_UNSPECIFIED",log)
         self.assertEqual(log.count("B2_SIGNAL_SENT"),1)
         self.assertEqual(events[-1]["signal_count"],1)
 

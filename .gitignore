@@ -1,7 +1,6 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
-image/security/debs/*.deb
 build/
 .superpowers/
 # Local build, runtime and credential material

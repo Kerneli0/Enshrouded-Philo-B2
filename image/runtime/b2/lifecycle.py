@@ -100,7 +100,7 @@ def run_lifecycle(command, latch, *, safe_line=None, safe_probe=None, signal_gua
             if tail_truncated:raw=raw.partition(b"\n")[2]
             for line in raw.splitlines():
                 if line:diagnostic(line)
-        emit(f"B2_LIFECYCLE_END outcome={outcome} runner_rc={rc} exit={code} save=SAVE_UNVERIFIED")
+        emit(f"B2_LIFECYCLE_END outcome={outcome} runner_rc={rc} exit={code} save=SAVE_STATUS_UNSPECIFIED")
         return Result(outcome, rc, code, safe, sent, timeout)
 
     # The latch is installed by the entrypoint before preflight. This check

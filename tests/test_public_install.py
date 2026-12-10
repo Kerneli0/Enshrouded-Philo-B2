@@ -34,6 +34,140 @@ class PublicInstallTests(unittest.TestCase):
         return u.inspect_install(stage,expected_build=self.target["buildid"],expected_depot="123")
     def update(self,mode="repair",validate="0"):
         return u.update_game(self.root,mode=mode,validate=validate,latch=self.latch)
+    def add_legacy_sdk_aliases(self):
+        aliases = [self.root/f".steam/sdk{bits}/steamservice.so" for bits in (32, 64)]
+        for alias in aliases:
+            alias.symlink_to("steamclient.so")
+        return aliases
+
+    def test_legacy_sdk_aliases_can_be_replaced_without_touching_world_or_config(self):
+        self.update()
+        aliases = self.add_legacy_sdk_aliases()
+        world = self.root/"savegame/world0.ksd"
+        write(world,b"old-world")
+        config = self.root/"enshrouded_server.json"
+        before = config.read_bytes()
+        self.target = {"buildid": BUILD+1, "depot_manifest": "123"}
+
+        self.assertEqual(self.update(mode="auto",validate="1")["buildid"],BUILD+1)
+        self.assertEqual(self.calls[-1]["kind"],"install")
+        self.assertTrue(all(not os.path.lexists(alias) for alias in aliases))
+        self.assertEqual(world.read_bytes(),b"old-world")
+        self.assertEqual(config.read_bytes(),before)
+        with tarfile.open(next((self.root/".philo/backups").glob("*.tar.gz"))) as archive:
+            self.assertEqual(archive.extractfile("savegame/world0.ksd").read(),b"old-world")
+
+    def test_interrupted_sdk_directory_swap_restores_the_legacy_aliases(self):
+        self.update()
+        aliases = self.add_legacy_sdk_aliases()
+        old = u.inspect_install(self.root)
+        self.target = {"buildid": BUILD+1, "depot_manifest": "123"}
+        move = d.move
+
+        def interrupt_after_sdk(src,dst):
+            if dst == self.root/"enshrouded_server.exe":
+                self.assertTrue(all(not os.path.lexists(alias) for alias in aliases))
+                raise KeyboardInterrupt()
+            move(src,dst)
+
+        with patch.object(d,"move",side_effect=interrupt_after_sdk):
+            with self.assertRaises(KeyboardInterrupt):
+                self.update(mode="auto",validate="1")
+        with d.instance_lock(self.root):
+            d.recover(self.root)
+        self.assertEqual(u.inspect_install(self.root),old)
+        self.assertEqual([os.readlink(alias) for alias in aliases],["steamclient.so"]*2)
+
+    def test_legacy_sdk_tree_without_inventory_is_recoverable(self):
+        self.update()
+        self.add_legacy_sdk_aliases()
+        (self.root/".philo/assets.json").unlink()
+        self.target = {"buildid": BUILD+1, "depot_manifest": "123"}
+
+        self.assertEqual(self.update(mode="auto",validate="1")["buildid"],BUILD+1)
+        backups = self.root/".philo/recovered-assets"
+        for bits in (32,64):
+            alias, = backups.glob(f"*/.steam/sdk{bits}/steamservice.so")
+            self.assertEqual(os.readlink(alias),"steamclient.so")
+            self.assertTrue((alias.parent/"steamclient.so").is_file())
+
+    def test_legacy_sdk_tree_missing_from_former_paths_is_preserved(self):
+        self.update()
+        self.add_legacy_sdk_aliases()
+        inventory_path = self.root/".philo/assets.json"
+        inventory = d.json_read(inventory_path)
+        inventory["paths"] = [name for name in inventory["paths"] if not name.startswith(".steam/sdk64")]
+        d.json_write(inventory_path,inventory)
+        self.target = {"buildid": BUILD+1, "depot_manifest": "123"}
+
+        self.assertEqual(self.update(mode="auto",validate="1")["buildid"],BUILD+1)
+        self.assertFalse((self.root/".philo/work").exists())
+        alias, = (self.root/".philo/recovered-assets").glob("*/.steam/sdk64/steamservice.so")
+        self.assertEqual(os.readlink(alias),"steamclient.so")
+        self.assertTrue((alias.parent/"steamclient.so").is_file())
+
+    def test_sdk_links_outside_the_legacy_shape_still_abort_the_update(self):
+        self.update()
+        old = u.inspect_install(self.root)
+        sdk = self.root/".steam/sdk64"
+        bad_alias = sdk/"steamservice.so"
+        bad_alias.symlink_to("./steamclient.so")
+        with self.assertRaisesRegex(u.UpdateError,"^UNSAFE_ASSET_OR_SAVE$"):
+            self.update(mode="auto",validate="1")
+        self.assertEqual(os.readlink(bad_alias),"./steamclient.so")
+        self.assertEqual(u.inspect_install(self.root),old)
+        bad_alias.unlink()
+
+        def staged_link(stage,*args,**kwargs):
+            result = self.worker(stage,*args,**kwargs)
+            (stage/".steam/sdk64/steamservice.so").symlink_to("steamclient.so")
+            return result
+
+        with patch.object(u,"run",side_effect=staged_link):
+            with self.assertRaisesRegex(u.UpdateError,"^UNSAFE_ASSET_OR_SAVE$"):
+                self.update(mode="auto",validate="1")
+        self.assertEqual(u.inspect_install(self.root),old)
+
+    def test_auto_update_rejects_case_equivalent_internal_and_overlapping_paths(self):
+        self.update()
+        path = self.root/"enshrouded_server.json"
+        original = json.loads(path.read_text())
+        for config_paths in ({"saveDirectory": "./.PHILO/world"},
+                             {"saveDirectory": "./world", "logDirectory": "./World/logs"}):
+            with self.subTest(paths=config_paths):
+                path.write_text(json.dumps({**original, **config_paths}))
+                with self.assertRaisesRegex(u.UpdateError,"^UNSAFE_CONFIG_PATH$"):
+                    self.update(mode="auto",validate="1")
+                self.assertEqual(len(self.calls),1)
+
+    def test_case_equivalent_existing_world_is_saved_in_the_protection_archive(self):
+        self.update()
+        path = self.root/"enshrouded_server.json"
+        data = json.loads(path.read_text())
+        data["saveDirectory"] = "./existingworld/subworld"
+        path.write_text(json.dumps(data))
+        write(self.root/"ExistingWorld/SubWorld/world0.ksd",b"existing-world")
+
+        self.assertEqual(self.update(mode="auto",validate="1")["buildid"],BUILD)
+        with tarfile.open(next((self.root/".philo/backups").glob("*.tar.gz"))) as archive:
+            self.assertEqual(archive.extractfile("ExistingWorld/SubWorld/world0.ksd").read(),b"existing-world")
+
+    def test_ambiguous_or_linked_case_equivalent_world_is_rejected(self):
+        self.update()
+        path = self.root/"enshrouded_server.json"
+        data = json.loads(path.read_text())
+        data["saveDirectory"] = "./existingworld"
+        path.write_text(json.dumps(data))
+        (self.root/"ExistingWorld").symlink_to("savegame")
+        with self.assertRaisesRegex(u.UpdateError,"^UNSAFE_CONFIG_PATH$"):
+            self.update(mode="auto",validate="1")
+        (self.root/"ExistingWorld").unlink()
+        (self.root/"ExistingWorld").mkdir()
+        (self.root/"existingworld").mkdir()
+        with self.assertRaisesRegex(u.UpdateError,"^UNSAFE_CONFIG_PATH$"):
+            self.update(mode="auto",validate="1")
+        self.assertEqual(len(self.calls),1)
+
     def test_fresh_and_same_build_noop(self):
         self.assertEqual(self.update()["buildid"],BUILD)
         self.assertTrue((self.root/"enshrouded_server.json").is_file())
@@ -265,6 +399,50 @@ class PublicInstallTests(unittest.TestCase):
         with patch.object(u,"run",side_effect=u.UpdateError("STEAMCMD_FAILED")):
             with self.assertRaises(u.UpdateError):self.update()
         self.assertEqual(u.inspect_install(self.root),old)
+
+    def test_successful_retry_keeps_bounded_logs_after_staging_cleanup(self):
+        def worker(stage,state,latch,**kw):
+            write(state/"steam-123-1.log",b"old progress\n"+b"x"*16384+b"state is 0x402 after update job.\n")
+            write(state/"steam-123-2.log",b"Success! App '2278520' fully installed.\n")
+            return self.worker(stage,state,latch,**kw)
+        with patch.object(u,"run",side_effect=worker):
+            self.assertEqual(self.update()["buildid"],BUILD)
+        self.assertFalse((self.root/".philo/work").exists())
+        log=(self.root/".philo/last-steam-retry.log").read_bytes()
+        self.assertNotIn(b"old progress",log)
+        self.assertIn(b"steam-123-1.log",log)
+        self.assertIn(b"state is 0x402 after update job.",log)
+        self.assertIn(b"steam-123-2.log",log)
+        self.assertIn(b"Success! App '2278520' fully installed.",log)
+        self.assertLessEqual(len(log),2*16384+128)
+
+    def test_exhausted_retry_keeps_both_logs_and_latest_raw_error(self):
+        def worker(stage,state,latch,**kw):
+            for attempt in (1,2):
+                path=state/f"steam-123-{attempt}.log"
+                write(path,f"failed attempt {attempt}\n".encode())
+                os.utime(path,(attempt,attempt))
+            raise u.UpdateError("STEAMCMD_FAILED")
+        with patch.object(u,"run",side_effect=worker):
+            with self.assertRaisesRegex(u.UpdateError,"^STEAMCMD_FAILED$"):self.update()
+        self.assertFalse((self.root/".philo/work").exists())
+        log=(self.root/".philo/last-steam-retry.log").read_bytes()
+        self.assertIn(b"failed attempt 1",log)
+        self.assertIn(b"failed attempt 2",log)
+        self.assertEqual((self.root/".philo/last-update-error.log").read_bytes(),b"failed attempt 2\n")
+
+    def test_empty_second_attempt_does_not_discard_the_first_log(self):
+        def worker(stage,state,latch,**kw):
+            write(state/"steam-123-1.log",b"first error\n")
+            write(state/"steam-123-2.log",b"")
+            raise u.UpdateError("STEAMCMD_FAILED")
+        with patch.object(u,"run",side_effect=worker):
+            with self.assertRaisesRegex(u.UpdateError,"^STEAMCMD_FAILED$"):self.update()
+        log=(self.root/".philo/last-steam-retry.log").read_bytes()
+        self.assertIn(b"first error",log)
+        self.assertIn(b"steam-123-2.log",log)
+        self.assertIn(b"[SteamCMD output unavailable]",log)
+
     def test_backup_failure_and_space_failure(self):
         self.update();old=u.inspect_install(self.root);self.target={"buildid":BUILD+1,"depot_manifest":"123"}
         for name in ("backup_world","require_space"):

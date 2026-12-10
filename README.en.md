@@ -4,7 +4,7 @@
 
 Philo-B2 provides a Pterodactyl Egg and Linux amd64 container images for Enshrouded dedicated servers. Import the Egg to install, operate, and maintain a server from the panel. It supports fresh installs and migrations of existing worlds.
 
-[Download the Egg and release assets](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases) · [v1.0.2 deployment guide (Chinese)](docs/部署指南.md) · [Operations guide (Chinese)](OPERATIONS.md)
+[Download the v1.1.0 Egg and release assets](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.0) · [v1.1.0 deployment guide (Chinese)](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.0/Philo-B2-v1.1.0-deployment-zh-CN.md) · [v1.0.2 deployment guide (Chinese)](https://github.com/Kerneli0/Enshrouded-Philo-B2/blob/v1.0.2/docs/部署指南.md) · [Operations guide (Chinese)](OPERATIONS.md)
 
 ## Features
 

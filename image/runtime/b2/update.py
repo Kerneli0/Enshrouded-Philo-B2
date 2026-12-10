@@ -47,8 +47,24 @@ def need(ok,code):
     if not ok:raise UpdateError(code)
 
 def require_disk_space(path,required):
-    free=shutil.disk_usage(path).free
-    need(free>=required,f"DISK_HEADROOM available_bytes={free} required_bytes={required}")
+    try:
+        free = shutil.disk_usage(path).free
+    except OSError:
+        raise UpdateError(
+            "DISK_HEADROOM_UNKNOWN 无法读取服务端数据卷，当前可用空间未知，面板磁盘配额未知。"
+            "请让节点管理员检查数据卷所在文件系统，并在翼龙面板核对磁盘配额。"
+        ) from None
+    if free < required:
+        gib = 1024**3
+        shortfall = required - free
+        raise UpdateError(
+            f"DISK_HEADROOM available_bytes={free} required_bytes={required} "
+            f"shortfall_bytes={shortfall} "
+            f"容器可见的服务端数据卷空间可用 {free / gib:.2f} GiB，"
+            f"本次操作需 {required / gib:.2f} GiB，尚缺 {shortfall / gib:.2f} GiB。"
+            "面板磁盘配额未知。请在翼龙面板核对配额并让节点管理员检查数据卷所在文件系统。"
+            "请保留世界存档和唯一可恢复备份。"
+        )
 
 def real_dir(path):
     return path.is_absolute() and path.is_dir() and not path.is_symlink() and path.resolve()==path
@@ -215,7 +231,8 @@ def parse_app_info(raw):
     root=re.search(r'(?m)^[ \t]*"([0-9]+)"[ \t\r\n]*\{',text)
     # Nested numeric depot keys are legitimate. Start at the first numeric
     # KeyValues root, then lex to its matching brace rather than regex braces.
-    need(root is not None and root[1]==APP,"APP_INFO_ROOT")
+    need(root is not None,"APP_INFO_ROOT")
+    need(root[1]==APP,"APP_INFO_APP_ID")
     start=root.start()
     brace=root.end()-1
     token=re.compile(r'\s*(?:"(?:[^"\\\r\n]|\\.)*"|[{}])')
@@ -314,9 +331,19 @@ def sdk_data(path,bits):
 
 def inspect_install(volume,*,expected_build=None,match_source=True,expected_depot=None):
     need(real_dir(volume),"VOLUME_PATH")
-    raw=read(volume/"steamapps/appmanifest_2278520.acf",4*1024**2)
+    steamapps=volume/"steamapps"
+    manifest=steamapps/f"appmanifest_{APP}.acf"
+    executable=volume/"enshrouded_server.exe"
+    need(absent(steamapps) or real_dir(steamapps),"UNSAFE_PARENT")
+    missing=0
+    for path in (manifest,executable):
+        try:path.lstat()
+        except FileNotFoundError:missing+=1
+        except OSError:raise UpdateError("FILE_IO") from None
+    need(missing!=2,"NOT_INSTALLED")
+    raw=read(manifest,4*1024**2)
     result={"buildid":check_manifest(raw,expected_build,expected_depot),"manifest_sha256":hashlib.sha256(raw).hexdigest(),
-            "exe_sha256":check_pe(volume/"enshrouded_server.exe")}
+            "exe_sha256":check_pe(executable)}
     for bits in (32,64):
         data=sdk_data(volume/f".steam/sdk{bits}/steamclient.so",bits)
         if match_source:need(data==sdk_data(volume/f"steamcmd/linux{bits}/steamclient.so",bits),"SDK_SOURCE_MISMATCH")
@@ -417,7 +444,8 @@ def log_result(log):
     errors=[line.strip() for line in lines if re.search(r"ERROR!",line,re.I)]
     transient={f"ERROR! Failed to install app '{APP}' (Missing configuration)",
                f"ERROR! Failed to install app '{APP}' (No Connection)",
-               f"ERROR! Failed to install app '{APP}' (Connection Timeout)"}
+               f"ERROR! Failed to install app '{APP}' (Connection Timeout)",
+               f"Error! App '{APP}' state is 0x402 after update job."}
     return good and not errors, bool(errors) and not good and all(e in transient for e in errors)
 
 def world_free(volume):
@@ -497,9 +525,10 @@ def run(volume,state_dir,latch,*,expected_build,validate,kind,runner=None,
                 good,retry=log_result(log)
                 if r.code==0 and good:break
                 need(attempt==1 and retry,"STEAMCMD_FAILED")
+                print("B2_UPDATE: retrying SteamCMD with fresh metadata (attempt 2/2)",flush=True)
                 end=time.monotonic()+retry_delay
-                while time.monotonic()<end:
-                    need(not latch.requested,"UPDATE_CANCELLED");time.sleep(min(.05,end-time.monotonic()))
+                while (remaining:=end-time.monotonic())>0:
+                    need(not latch.requested,"UPDATE_CANCELLED");time.sleep(min(.05,remaining))
             need(not latch.requested,"UPDATE_CANCELLED")
             # Validate the current manifest/exe before SDK target mutation.
             check_manifest(read(volume/"steamapps/appmanifest_2278520.acf",4*1024**2),expected_build,expected_depot)

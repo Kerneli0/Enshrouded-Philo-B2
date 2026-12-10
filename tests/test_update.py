@@ -61,6 +61,20 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(u.command(self.vol,"1")[-3:],["2278520","validate","+quit"])
         for bad in ("true","1;echo",True,None):
             with self.assertRaises(u.UpdateError):u.command(self.vol,bad)
+    def test_disk_headroom_boundaries_and_unknown_capacity(self):
+        gib = 1024**3
+        required = 13*gib
+        for free in (required,required+1):
+            reading = shutil._ntuple_diskusage(20*gib,20*gib-free,free)
+            with patch.object(u.shutil,"disk_usage",return_value=reading):
+                u.require_disk_space(self.vol,required)
+        reading = shutil._ntuple_diskusage(20*gib,10*gib,10*gib)
+        with patch.object(u.shutil,"disk_usage",return_value=reading):
+            with self.assertRaisesRegex(u.UpdateError,"DISK_HEADROOM .*可用 10.00 GiB.*需 13.00 GiB.*尚缺 3.00 GiB.*面板磁盘配额未知"):
+                u.require_disk_space(self.vol,required)
+        with patch.object(u.shutil,"disk_usage",side_effect=OSError("permission")):
+            with self.assertRaisesRegex(u.UpdateError,"DISK_HEADROOM_UNKNOWN .*可用空间未知.*面板磁盘配额未知"):
+                u.require_disk_space(self.vol,required)
     def test_steam_target_includes_optional_installed_size(self):
         info=b'Connecting anonymously to Steam Public...OK\nWaiting for user info...OK\n"2278520" {"depots" {"branches" {"public" {"buildid" "26430253"}} "2278521" {"config" {"oslist" "windows"} "manifests" {"public" {"gid" "123" "size" "7516192768"}}}}}\n'
         self.assertEqual(u.parse_app_info(info),{"buildid":BUILD,"depot_manifest":"123","size_bytes":7516192768})
@@ -182,6 +196,36 @@ class UpdateTests(unittest.TestCase):
         logs=sorted(self.state.glob("steam-*-*.log"))
         self.assertEqual(logs[0].read_bytes(),first)
 
+    def test_observed_0x402_retries_with_fresh_metadata_and_validates_install(self):
+        calls=[]
+        first=b"Error! App '2278520' state is 0x402 after update job.\n"
+        def runner(argv,log,latch,timeout,cwd):
+            calls.append(argv)
+            if len(calls)==1:
+                log.write_bytes(first)
+                return u.ProcessResult(1,"EXITED")
+            installed(cwd)
+            return success(log)
+        proof=self.run_update(runner=runner,expected_depot="123")
+        self.assertEqual(len(calls),2)
+        self.assertIn("+app_info_update",calls[1])
+        self.assertEqual(proof["buildid"],BUILD)
+        self.assertEqual(self.state_value(),"READY")
+        self.assertFalse((self.state/u.PENDING).exists())
+        self.assertEqual(sorted(self.state.glob("steam-*.log"))[0].read_bytes(),first)
+
+    def test_repeated_0x402_is_bounded_and_preserves_pending(self):
+        calls=[]
+        def runner(argv,log,latch,timeout,cwd):
+            calls.append(argv)
+            log.write_bytes(b"Error! App '2278520' state is 0x402 after update job.\n")
+            return u.ProcessResult(1,"EXITED")
+        with self.assertRaisesRegex(u.UpdateError,"^STEAMCMD_FAILED$"):
+            self.run_update(runner=runner)
+        self.assertEqual(len(calls),2)
+        self.assertEqual(self.state_value(),"UNKNOWN")
+        self.assertTrue((self.state/u.PENDING).exists())
+
     def test_ansi_error_with_success_cannot_be_authorized(self):
         def runner(argv,log,latch,timeout,cwd):
             installed(self.vol)
@@ -197,6 +241,10 @@ class UpdateTests(unittest.TestCase):
             b"\x1b[31;1mERROR! Failed to install app '2278520' (Disk write failure)\x1b[0m",
             b"\x1b[0mERROR! Failed to install app '2278520' (Missing configuration)\n\x1b[31mERROR! other",
             b"\x1b[2JERROR! Failed to install app '2278520' (Missing configuration)",
+            b"Error! App '1234' state is 0x402 after update job.",
+            b"Error! App '2278520' state is 0x406 after update job.",
+            b"Error! App '2278520' state is 0x402 after update job.\nERROR! Disk write failure",
+            b"Success! App '2278520' fully installed.\nError! App '2278520' state is 0x402 after update job.",
         ):
             with self.subTest(error=error):
                 log=self.root/"classify.log";log.write_bytes(error+b"\n")
