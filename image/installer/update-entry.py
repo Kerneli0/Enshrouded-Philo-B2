@@ -4,7 +4,7 @@ import os
 import pwd
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from b2 import update
+from b2 import update, machine_identity
 from b2.lifecycle import StopLatch
 
 def drop_to_volume_owner(root):
@@ -36,6 +36,11 @@ def main(argv):
     os.umask(0o077)
     latch=StopLatch();latch.install()
     drop_to_volume_owner(root)
+    try:
+        source=machine_identity.prepare()
+    except OSError as e:
+        raise update.UpdateError("MACHINE_ID_PREPARATION") from e
+    print("B2_MACHINE_ID_READY source="+source,flush=True)
     proof=update.update_game(root,mode="repair",validate=validate,latch=latch)
     print("B2_INSTALL_READY BUILD_ID="+str(proof["buildid"]),flush=True)
 

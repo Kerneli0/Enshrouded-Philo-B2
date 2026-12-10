@@ -19,8 +19,8 @@ RUN --network=none --mount=type=bind,from=debian-fetch,source=/debs,target=/debs
     sh /input/install-debian.sh "/input/$B2_DEBIAN_LOCK" /debs \
     && printf 'en_US.UTF-8 UTF-8\n' > /etc/locale.gen \
     && locale-gen \
-    && dbus-uuidgen --ensure=/etc/machine-id \
-    && useradd -m -d /home/container -u 988 -s /bin/bash container
+    && useradd -m -d /home/container -u 988 -s /bin/bash container \
+    && sh /input/finalize-packages.sh /
 
 # Explicit A2-only target. It is not an input to either shipping image.
 FROM packages AS a2-network-check
@@ -53,6 +53,7 @@ ARG B2_SOURCE_SHA
 ARG B2_VERSION
 COPY LICENSE /opt/b2/LICENSE
 COPY licenses/ /opt/b2/licenses/
+COPY runtime/b2/machine_identity.py /opt/b2/b2/machine_identity.py
 COPY runtime/b2/config.py /opt/b2/b2/config.py
 COPY runtime/b2/game_probe.py /opt/b2/b2/game_probe.py
 COPY runtime/b2/lifecycle.py /opt/b2/b2/lifecycle.py

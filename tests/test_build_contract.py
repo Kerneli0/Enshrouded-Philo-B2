@@ -32,7 +32,7 @@ class BuildContractTests(unittest.TestCase):
         lines = proc.stdout.splitlines()
         self.assertEqual(len(lines), 2, lines)
         for target, tag, line in zip(("runtime", "installer"),
-                                     ("local/philo-b2:v1.1.1-rc1", "local/philo-b2-installer:v1.1.1-rc1"), lines):
+                                     ("local/philo-b2:v1.1.1-rc2", "local/philo-b2-installer:v1.1.1-rc2"), lines):
             self.assertIn(f"--target {target}", line)
             self.assertIn(f"--tag {tag}", line)
             self.assertIn("--platform linux/amd64", line)
@@ -44,7 +44,7 @@ class BuildContractTests(unittest.TestCase):
             self.assertRegex(line, r"B2_SOURCE_SHA=[0-9a-f]{64}")
         control = subprocess.check_output(["bash", str(ROOT/"build.sh"), "--dry-run", "--proton=11-9"], text=True)
         self.assertEqual(control.count("B2_PROTON_VERSION=11-9"), 2)
-        self.assertEqual(control.count("-rc1-proton11-9"), 4)
+        self.assertEqual(control.count("-rc2-proton11-9"), 4)
 
     def test_debian_lock_covers_entire_inventory_and_download_digests(self):
         with (BASE/"debian.lock.tsv").open() as stream:

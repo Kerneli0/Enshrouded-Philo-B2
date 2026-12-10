@@ -151,7 +151,7 @@ class BootstrapTests(unittest.TestCase):
 class CandidateTests(unittest.TestCase):
     def test_egg_generator_and_pcre(self):
         subprocess.run([sys.executable,str(ROOT/'tools/generate-candidate-egg.py'),'--check'],check=True)
-        egg=json.loads((ROOT/'Philo-B2-v1.1.1-rc1-egg.json').read_text());old=json.loads((ROOT/'Philo-B2-v1.1.0-egg.json').read_text())
+        egg=json.loads((ROOT/'Philo-B2-v1.1.1-rc2-egg.json').read_text());old=json.loads((ROOT/'Philo-B2-v1.1.0-egg.json').read_text())
         self.assertEqual(len(egg['variables']),27)
         self.assertEqual([v['env_variable'] for v in egg['variables']],[v['env_variable'] for v in old['variables']])
         rows=config.public_variables()
@@ -201,8 +201,8 @@ class ImageTarTests(unittest.TestCase):
                     (root/f'{role}.inspect.json').write_text(json.dumps(meta))
                     name=role+'.json';layer=role+'.tar';add(name,raw);add(layer,b'layer')
                     repo='local/philo-b2'+('-installer' if role=='installer' else '')
-                    manifest.append({'Config':name,'RepoTags':[repo+':v1.1.1-rc1'],'Layers':[layer]})
+                    manifest.append({'Config':name,'RepoTags':[repo+':v1.1.1-rc2'],'Layers':[layer]})
                 add('manifest.json',json.dumps(manifest).encode())
-            mod.verify(archive,root,'v1.1.1-rc1')
+            mod.verify(archive,root,'v1.1.1-rc2')
             path=root/'runtime.inspect.json';meta=json.loads(path.read_text());meta[0]['RootFS']['Layers']=['bad'];path.write_text(json.dumps(meta))
-            with self.assertRaisesRegex(ValueError,'diff ID mismatch'):mod.verify(archive,root,'v1.1.1-rc1')
+            with self.assertRaisesRegex(ValueError,'diff ID mismatch'):mod.verify(archive,root,'v1.1.1-rc2')

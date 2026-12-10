@@ -6,13 +6,18 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 sys.path.insert(0, "/opt/b2")
-from b2 import data_protection, update
+from b2 import data_protection, update, machine_identity
 from b2.lifecycle import StopLatch
 
 
 def main():
     latch = StopLatch()
     latch.install()
+    try:
+        source = machine_identity.prepare()
+    except OSError:
+        raise SystemExit("A2_SDK_MACHINE_ID_PREPARATION") from None
+    print("B2_MACHINE_ID_READY source=" + source, flush=True)
     with TemporaryDirectory(dir="/home/container") as temporary:
         work = Path(temporary)
         volume, state = work / "volume", work / "state"

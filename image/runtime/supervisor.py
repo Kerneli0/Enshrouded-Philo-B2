@@ -3,11 +3,11 @@ import os
 from pathlib import Path
 import sys
 if __package__:
-    from .b2 import config, data_protection, preflight, runtime_ready, update
+    from .b2 import config, data_protection, preflight, runtime_ready, update, machine_identity
     from .b2.lifecycle import StopLatch, run_lifecycle
 else:
     sys.path.insert(0,"/opt/b2")
-    from b2 import config, data_protection, preflight, runtime_ready, update
+    from b2 import config, data_protection, preflight, runtime_ready, update, machine_identity
     from b2.lifecycle import StopLatch, run_lifecycle
 
 def console(message):print(message,flush=True)
@@ -54,6 +54,12 @@ def run_server(root,env,latch,*,emit=console):
 
 def main():
     latch=StopLatch();latch.install()
+    if latch.requested:return 0
+    try:
+        source=machine_identity.prepare()
+    except OSError:
+        console("B2_START_FAILED MACHINE_ID_PREPARATION");return 78
+    console("B2_MACHINE_ID_READY source="+source)
     return run_server(Path("/home/container"),os.environ,latch)
 
 if __name__=="__main__":sys.exit(main())

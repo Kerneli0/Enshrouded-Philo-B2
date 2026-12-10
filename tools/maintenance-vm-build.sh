@@ -10,7 +10,7 @@ for tool in docker python3 php trivy curl git sha256sum; do command -v "$tool" >
 [[ $(git rev-parse 'HEAD^{tree}') == "$2" && -z $(git status --porcelain --untracked-files=normal) ]] || { echo 'SOURCE_TREE_OR_DIRTY_CHECKOUT' >&2; exit 2; }
 case $(docker info --format '{{.OSType}}/{{.Architecture}}') in linux/amd64|linux/x86_64) ;; *) exit 2;; esac
 version=$(cat image/VERSION)
-[[ $version == v1.1.1-rc1 ]] || { echo 'UNEXPECTED_VERSION' >&2; exit 2; }
+[[ $version == v1.1.1-rc2 ]] || { echo 'UNEXPECTED_VERSION' >&2; exit 2; }
 out=$(realpath -m -- "$1")
 [[ $out != "$root" && $out != "$root/"* ]] || { echo 'Output must be outside checkout' >&2; exit 2; }
 mkdir -- "$out"
