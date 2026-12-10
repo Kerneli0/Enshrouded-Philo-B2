@@ -1,77 +1,38 @@
-# Philo-B2 · 雾锁王国专用服务器 Egg
+# Philo-B2 · 雾锁王国专用服务器
 
-**版本：v1.0.2｜适用平台：Pterodactyl（翼龙面板）/ Wings｜项目源码：MIT**
+**简体中文** · [English](README.en.md)
 
-Philo-B2 是面向《雾锁王国》（Enshrouded）专用服务器的通用 Egg 与容器镜像项目，针对游戏 1.0 正式版后部分旧社区 Egg 出现的安装、启动与兼容性问题设计。它保留翼龙面板的原生使用方式，并加强游戏更新、存档与配置保护。
+Philo-B2 为 Pterodactyl（翼龙面板）提供《雾锁王国》（Enshrouded）的 Egg 和 Linux amd64 容器镜像。导入 Egg 即可通过面板安装、运行和维护专用服务器，适用于新装和已有世界的迁移。
 
-项目不属于游戏开发商或 Pterodactyl 官方，也不提供或重新分发游戏资源。专用服务器由 SteamCMD 从 Steam 匿名公开分支安装；游戏使用者仍须遵守相关许可。
+[下载 Egg 与发行附件](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases) · [v1.0.2 部署指南](docs/部署指南.md) · [维护手册](OPERATIONS.md)
 
-## 适合谁？
+## 能做什么
 
-- 已经部署翼龙面板和 Wings 的服务器管理员、游戏服主。
-- 希望通过网页面板完成部署和日常维护，而不是维护 Wine、Proton 或 SteamCMD 脚本的用户。
-- 希望保留已有世界、游戏配置和角色密码，并使用面板标准备份与恢复的用户。
-
-如果你还没有 Panel/Wings，请先参考 [Pterodactyl 官方部署文档](https://pterodactyl.io/) 安装面板与节点。本项目不是整套 Linux 或翼龙面板安装程序。
-
-## 主要功能
-
-| 功能 | 说明 |
-|---|---|
-| 原生自动安装 | 导入 Egg，创建服务器，通过 installer 自动安装 Windows 版专用服务器与必要文件 |
-| 自动启动与停止 | 使用 Proton 兼容运行层、真实游戏就绪日志、优雅停止及进程排空 |
-| 自动更新与校验 | 面板变量控制启动前检查 Steam、必要时更新或校验，支持维护失败安全处理 |
-| 游戏配置 | 服务名称、1–16 玩家、四种角色独立密码、难度、聊天及常用自定义倍率 |
-| 文件配置模式 | 原生 JSON 支持高级配置；保留用户没有明确覆盖的配置字段 |
-| 存档保护 | 更新前保护世界与配置，隔离暂存，提交/恢复未完成的更新；保留未知及退役资产 |
-| 原生备份/恢复 | 使用翼龙面板自带备份功能，不需要额外宿主挂载或私人许可 |
-| 定时计划 | 使用面板计划任务实现定时重启、停服、备份等操作 |
-| 多环境使用 | 标准节点、动态主分配端口，无固定宿主、实例 ID、私人授权或专属节点要求 |
+| 功能 | 在翼龙中如何使用 |
+| --- | --- |
+| 自动安装与运行 | Wings 调用安装镜像，从 SteamCMD 安装专用服务器。运行镜像通过 Proton 启动游戏，面板显示就绪及停机日志。 |
+| 自动更新和文件校验 | 在「启动」里按需启用「启动时自动更新」和「校验游戏文件」。维护流程保护现有世界和配置。 |
+| 四角色及原生配置 | 在「启动」调整服名、人数和四角色密码，或切换到文件模式维护原生 JSON。 |
+| 备份、恢复及计划重启 | 使用翼龙自带的「备份」和「计划任务」。已有世界可先用副本验证迁移和回退。 |
 
 ## 快速开始
 
-1. 确保使用 Linux x86_64（amd64）节点，并已安装正常工作的 Panel、Wings、Docker。
-2. 从项目发行页取得 [Philo-B2-v1.0.2-egg.json](Philo-B2-v1.0.2-egg.json)。
-3. 在翼龙管理后台「预设组」选择或新建预设组，导入 Egg。
-4. 创建服务器，选择该 Egg，设置公网可达的游戏主分配（常用 UDP 15637，端口需根据实际环境设置），**不要勾选跳过安装脚本**。
-5. 等待安装完成，在用户面板「启动」设置名称、人数和角色密码。
-6. 点击「控制台」→「开机」，等待出现 `B2_READY: HostOnline` 以及面板运行状态。
-7. 通过游戏服务器列表添加实际游戏地址和端口，使用对应角色密码进入。
+1. 准备 Linux x86_64（amd64）节点，确认 Pterodactyl Panel、Wings 和 Docker 可用。分配游戏客户端可访问的 UDP 查询端口。
+2. 从 [Releases](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases) 选择正式版本，下载该版本的 Egg，并按发行页核对 SHA-256 与两张镜像引用。
+3. 在管理后台「预设组」导入 Egg，再到「服务器」新建实例。「跳过安装脚本」保持未选。安装完成后在「启动」设置名称、人数和角色权限。
+4. 在「控制台」开机。出现 `B2_READY: HostOnline` 后，从游戏客户端确认可加入。
 
-完整操作步骤及管理员/服主分工请阅读 [部署指南](docs/部署指南.md)；更新、备份、恢复、迁移和故障处理请阅读 [维护手册](OPERATIONS.md)。
+## 两张镜像
 
-## 资源与兼容性
+| 用途 | GHCR 仓库 |
+| --- | --- |
+| Runtime · 日常运行 | `ghcr.io/kerneli0/enshrouded-philo-b2` |
+| Installer · 初装与重装 | `ghcr.io/kerneli0/enshrouded-philo-b2-installer` |
 
-- 目前提供 Linux amd64 双镜像。在其他架构（包括 ARM64）上的兼容性未验证。
-- 建议初次从 3 vCPU、6 GiB 内存、30 GiB 实例磁盘起步；按实际玩家人数、世界大小和主机负载调整。更新暂存、面板备份及共享节点还需额外物理磁盘空间。这是容量规划建议，不是运行门禁。
-- 使用标准 PTDL_v2 Egg、普通用户实例和 Wings 原生安装/电源/文件/备份功能。不同面板汉化版本的菜单名称可能略有差异。
-- 游戏版本随 Steam 公共分支变化，不锁定历史游戏 build。对已验收的版本及未实测范围见 [验证说明](VALIDATION.md)。
+两张镜像使用同一发行版本的标签。运行镜像以非 root 用户启动游戏。v1.1.0 的构建以官方 Debian 和锁定的 GE-Proton 为基础，项目自有构建流程提供双镜像。发行附件提供版本化 Egg、源码、校验清单、安全披露和对应的第三方源码。
 
-## 容器镜像
+## 文档与反馈
 
-| 镜像用途 | 版本引用 |
-|---|---|
-| runtime（正常运行） | `ghcr.io/kerneli0/enshrouded-philo-b2:v1.0.2` |
-| installer（首次安装、重装） | `ghcr.io/kerneli0/enshrouded-philo-b2-installer:v1.0.2` |
-
-两张镜像共享相同兼容运行层及安全更新。安装镜像负责写入实际服务器卷；运行镜像使用非 root 用户执行游戏。正常部署时 Wings 负责从 Registry 获取对应镜像。只有在两个版本标签已正式发布且可匿名拉取时，公共 Egg 才可直接使用。
-
-普通服主不需要服务器 SSH、手工 Docker 命令或自行准备 SteamCMD/Proton。开发者如需构建与测试，参阅 [构建与依赖](DEPENDENCIES.md)。
-
-## 文档索引
-
-- [部署指南](docs/部署指南.md)：从导入 Egg 到首次联机。
-- [维护手册](OPERATIONS.md)：配置、更新、备份、恢复、迁移、故障排查。
-- [版本变更](CHANGELOG.md)
-- [验证说明及已知限制](VALIDATION.md)
-- [安全报告与维护](SECURITY.md)
-- [软件物料清单（SBOM）](sbom/README.md)
-- [依赖及源码构建](DEPENDENCIES.md)
-- [第三方组件和许可](THIRD-PARTY.md)
-- [项目源码许可证](LICENSE)
-
-## 反馈与贡献
-
-请通过本项目 GitHub Issues 提交兼容性问题或复现步骤。注明 Panel/Wings 版本、游戏 Build ID、CPU 架构、相关脱敏日志及执行操作。**请勿上传密码、Steam 个人 ID、真实公网 IP、完整服务器配置、Token、密钥或世界存档。**
-
-项目原创源码采用 MIT 许可证；Proton、Wine、Debian、SteamCMD、游戏等第三方组件不因此改为 MIT，其各自许可仍然适用。游戏名称及相关商标归各自权利人所有。
+- [依赖与构建](DEPENDENCIES.md) · [验证说明](VALIDATION.md) · [安全报告](SECURITY.md) · [第三方组件与许可](THIRD-PARTY.md)
+- [提交问题](https://github.com/Kerneli0/Enshrouded-Philo-B2/issues)时请附 Panel/Wings 版本、游戏 build ID、CPU 架构与脱敏日志。
+- 项目源码采用 [MIT](LICENSE)。第三方组件各自适用上游许可。SteamCMD 从 Steam 下载游戏内容。本项目为社区项目。
