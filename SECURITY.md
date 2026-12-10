@@ -1,14 +1,25 @@
 # 安全报告与依赖维护
 
-本页记录 v1.1.0 候选检查方法及 v1.0.2 历史依赖扫描。
+本页记录 v1.1.0 正式镜像的发行时风险及 v1.0.2 历史依赖扫描；不是实时漏洞保证。
 
 ## 报告漏洞
 
 请通过 GitHub 仓库的私密漏洞报告入口（如已开启）向维护者报告；若只能创建公开 Issue，仅提供足够复现的脱敏说明，不要公开有效凭据、私人节点信息、未经修复的利用细节或真实玩家数据。
 
-## v1.1.0 RC1 依赖复审
+## v1.1.0 正式镜像风险披露
 
-对实际 runtime、installer 和对应 v1.0.2 基线，用同一 Trivy、同一份新鲜 DB 与同一选项复扫。定位每条记录的二进制包、版本及对应 Debian 源码包，再与 trixie 安全追踪和签名的软件仓索引核对修复版本。候选 SBOM 绑定本轮实际镜像。最终按独立复审核查可修复项、残余风险和功能证据。[构建与依赖](DEPENDENCIES.md) · [Debian 安全追踪](https://security-tracker.debian.org/tracker/)
+2026-12-05 同库复核使用 Trivy 0.77.0。正式发行保留 A3 实测 R6 双镜像，未纳入后续 OpenSSL 修复。每张镜像当时记录 Critical 3、High 101，其中 6 条 High 有修复版本（2 个 CVE × 3 个包）。
+
+| 事项 | 发行时记录 |
+|---|---|
+| OpenSSL | CVE-2026-107494、CVE-2026-124709；openssl、libssl3t64、openssl-provider-legacy |
+| 已安装版本 | `3.5.9-1~deb13u1` |
+| 当时记录的修复版本 | `3.5.10-1~deb13u1`（Debian DSA-6682-1） |
+| LMDB Critical | CVE-2019-16224、CVE-2019-16225、CVE-2019-16227；当时无稳定修复版本字段，Debian 标为 no-dsa |
+
+完整风险、版本与例外说明见 [R6-security-review.md](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.0/R6-security-review.md)。发行时接受已披露风险不代表漏洞不可利用，也不代表风险状态永远不变。管理员应根据实际部署评估是否采用。后续安全更新应重新锁定依赖、构建双镜像、扫描并定向实机复验，以新版本发布，不覆盖已有冻结镜像。
+
+对实际 runtime、installer 和上一版本基线应使用同一 Trivy、同一份新鲜 DB 与同一选项比较；通过 Debian 安全跟踪及签名仓库核对软件包和修复版本。参见 [构建与依赖](DEPENDENCIES.md)、[Debian 安全追踪](https://security-tracker.debian.org/tracker/)、[SBOM](sbom/README.md)。
 
 ## v1.0.2 镜像依赖扫描
 

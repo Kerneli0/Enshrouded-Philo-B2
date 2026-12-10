@@ -1,6 +1,6 @@
 # 构建与依赖说明
 
-适用于 Philo-B2 v1.1.0 RC1。正式 v1.0.2 的构建说明随该版本发行标签保存。
+适用于 v1.1.0 冻结的 R6 构建源码；正式公开镜像采用已经验收的原 R6 构建。此页是开发者复验指南，不是服主部署指南。现有脚本仍生成 RC1 本地标签；不得将重新构建的制品直接视为已发布镜像。普通部署请使用 [Release](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.0) 的正式 Egg 与 GHCR 镜像。v1.0.2 的历史构建说明随该标签保存。
 
 ## 构建输入
 
@@ -10,7 +10,7 @@ Linux amd64、Docker Engine、BuildKit/buildx、Bash、Python 3.11 或更新版�
 - 取件阶段用固定哈希的 Debian CA 包引导 HTTPS 验证，从官方仓库下载锁定文件。镜像站取件失败时，在锁定日期的 Debian Snapshot 查找相同文件。安装阶段关闭网络，验证包名、架构、版本、长度和摘要，以本地归档安装，并核对完整 dpkg 软件包清单。
 - `image/base/proton.lock.tsv` 固定 GE-Proton11-16 和 GE-Proton11-9 的源码提交及 x86_64 归档 SHA-512。`build.sh` 在客户端取得官方归档，也可用 `PHILO_PROTON_DIR` 指定专用目录。Buildx 通过本地 `proton_material` 上下文传入归档，Dockerfile 在 `--network=none` 阶段重验 SHA-512，再应用保留 Steam 接口的 lsteamclient 兼容调整并验证 Python 语法。保留原始发行和源码许可证。
 - `image/base/debian-no-winbind.lock.tsv` 用于裁剪试验。从原始顶层请求移除 `winbind` 后重新求解，得到 67 条新增或升级及 142 项完整 Debian 清单。`--no-winbind` 选择该锁表，两张试验镜像标签均带 `-no-winbind`。正式采用前应在隔离实例复测 Proton、认证、联机、停服保存与重连。
-- SteamCMD 和 Windows 专用服务器 App 2278520 由安装流程通过官方渠道取得。安装流程记录实际游戏 build，下载的 SteamCMD bootstrap 在传递给解包步骤时校验当次 SHA-256。
+- SteamCMD 和 Windows 专用服务器 App 2278520 由安装流程通过官方渠道取得。安装流程记录实际游戏 build，下载的 SteamCMD bootstrap 在传递给解包步骤时校验当次下载的 SHA-256；该摘要由同次下载计算，不是独立的上游固定摘要证明。
 
 更新依赖时，用当前签名的 Debian 稳定版和安全索引重新解析受支持 amd64 基础镜像的完整清单，再更新锁表、CA 引导和快照来源等对应输入。以两个镜像角色的实际安装清单及同条件扫描为准。[第三方源码与许可](THIRD-PARTY.md)
 
@@ -29,7 +29,7 @@ bash build-check.sh --no-winbind
 PYTHONPATH=image:tests python3 -B -m unittest discover -s tests
 ```
 
-测试涵盖安装与更新事务、游戏文件校验、存档保护、中断恢复及 A2 检查。正式包中的 `run-a2.sh` 提供取证入口。从源码检出目录也可执行下列命令。请替换策略日志路径。
+测试涵盖安装与更新事务、游戏文件校验、存档保护、中断恢复及 A2 检查。独立 A2 审核包曾提供 `run-a2.sh` 取证入口，该包装器不在冻结公开源码树中。从源码检出目录也可执行下列命令。请替换策略日志路径。
 
 ```bash
 sh image/base/proton-archive.sh fetch image/base/proton.lock.tsv 11-16 ../proton-inputs

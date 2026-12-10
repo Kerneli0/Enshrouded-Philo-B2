@@ -1,10 +1,15 @@
 # 软件物料清单（SBOM）
 
-## v1.1.0 RC1 候选
+## v1.1.0 正式发行清单
 
-从本轮 A2 证据目录取得 `candidate-runtime.cdx.json` 和 `candidate-installer.cdx.json`。每份报告由 Trivy 从实际加载的镜像 ID 生成，脚本核对报告中的镜像 ID、层 DiffID 和构建记录。对应关系见同目录的 `*.image-id`、`*.diffids.json`、`sbom-identities.log` 和 `SHA256SUMS`。裁剪组实测时另生成 `no-winbind-*.cdx.json`。
+- [Runtime CycloneDX](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.0/R6-runtime.cdx.json)
+- [Installer CycloneDX](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.0/R6-installer.cdx.json)
+- [GE-Proton 11-16 组件来源](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.0/R6-GE-Proton11-16-components.md)
+- [SHA256SUMS](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.0/SHA256SUMS)
 
-候选构建前可核对 Debian 与 Proton 的精确锁表。最终发行时，以实际发布的双镜像和相应 SBOM 为准，并保留 Proton 组件清单来补充自动扫描覆盖。
+每份 CycloneDX 含 165 个扫描识别组件（Debian 操作系统与 164 个 Debian 软件包）。报告保留 R6 本地构建身份；正式 GHCR manifest 摘要与报告 OCI 引用相符。两张镜像各有 22 个 DiffID，共 23 个不同层摘要。SBOM 中摘要列表不作为有序 RootFS 层列表的替代。原始镜像与有序层身份在发行验收中独立核对。
+
+此清单不保证穷尽 GE-Proton/Wine 所有嵌套组件，也不包括运行时从 Steam 下载的游戏及 SteamCMD 内容。兼容层来源见组件说明；安全风险见 [SECURITY.md](../SECURITY.md)，对应源码见 [THIRD-PARTY.md](../THIRD-PARTY.md)。
 
 ## v1.0.2 历史发行清单
 

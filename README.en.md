@@ -1,38 +1,53 @@
-# Philo-B2 · Enshrouded Dedicated Server
+# Philo-B2 · Enshrouded dedicated server Egg
 
 [简体中文](README.md) · **English**
 
-Philo-B2 provides a Pterodactyl Egg and Linux amd64 container images for Enshrouded dedicated servers. Import the Egg to install, operate, and maintain a server from the panel. It supports fresh installs and migrations of existing worlds.
+**Stable release: v1.1.0 | Platform: Pterodactyl Panel / Wings | Linux amd64 | First-party code: MIT**
 
-[Download the v1.1.0 Egg and release assets](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.0) · [v1.1.0 deployment guide (Chinese)](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.0/Philo-B2-v1.1.0-deployment-zh-CN.md) · [v1.0.2 deployment guide (Chinese)](https://github.com/Kerneli0/Enshrouded-Philo-B2/blob/v1.0.2/docs/部署指南.md) · [Operations guide (Chinese)](OPERATIONS.md)
+Philo-B2 is an independent community Egg and container-image project for Enshrouded dedicated servers. It uses the native Pterodactyl installation and management workflow, SteamCMD to obtain the Windows dedicated server, and GE-Proton to run it. No private host coordinator, fixed instance identity or private license is required.
+
+[Release and downloads](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.0) · [Official Egg](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.0/Philo-B2-v1.1.0-egg.json) · [Deployment guide (Chinese)](docs/部署指南.md) · [Operations (Chinese)](OPERATIONS.md) · [SHA-256 checksums](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.0/SHA256SUMS)
+
+The [repository copy of the stable Egg](Philo-B2-v1.1.0-egg.json) is byte-identical to the release asset. Prefer the release and verify SHA-256.
 
 ## Features
 
-| Feature | How it works in Pterodactyl |
-| --- | --- |
-| Automated installation and startup | Wings runs the installer image to install the dedicated server through SteamCMD. The runtime image starts the game with Proton and shows readiness and shutdown events in the panel. |
-| Updates and file validation | Enable automatic updates and game file validation in **Startup** as needed. The maintenance flow protects the existing world and configuration. |
-| Four roles and native configuration | Set the server name, player limit, and four role passwords in **Startup**, or select file mode to manage the native JSON. |
-| Backups, restores, and scheduled restarts | Use Pterodactyl’s built-in backups and schedules. Test migrations and rollbacks on a copy of an existing world. |
+| Feature | Description |
+|---|---|
+| Native install and power operations | Wings installer downloads the game; the runtime supervises actual startup and process shutdown. |
+| Game updates and validation | AUTO_UPDATE and VALIDATE control Steam maintenance; staging, asset transactions and recovery protect existing data. |
+| Configuration and roles | Name, 1–16 slots, Admin/Friend/Guest/Visitor passwords, difficulty, chat and common multipliers; native JSON file mode. |
+| World protection and backups | Update protection archives, preservation of untracked assets, native Panel backups and restore. |
+| Scheduled maintenance | Panel schedules support power actions and backups. |
+| Portable deployment | Standard PTDL_v2 Egg, dynamic main allocation and normal Wings instance volumes. |
 
 ## Quick start
 
-1. Prepare a Linux x86_64 (amd64) node with Pterodactyl Panel, Wings, and Docker. Assign a UDP query port reachable by game clients.
-2. Select a stable version in [Releases](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases). Download its Egg and verify its SHA-256 and the two image references against the release page.
-3. Import the Egg under **Nests** in the admin panel. Create a server under **Servers** and leave **Skip Egg Install Script** unchecked. When installation finishes, configure the server name, player limit, and roles under **Startup**.
-4. Start the server from **Console**. After `B2_READY: HostOnline`, join from the game client to verify connectivity.
+1. Prepare a working Linux x86_64 (amd64) node with Panel, Wings and Docker. See the [official Pterodactyl documentation](https://pterodactyl.io/) if needed.
+2. Download the official v1.1.0 Egg from Releases and check its SHA-256. Do not use the historical RC1 local-test Egg from the frozen source tree.
+3. Import the Egg into a Nest, confirm both v1.1.0 GHCR image references, and create a server with a client-reachable UDP query allocation. Leave **Skip Egg Install Script** unchecked.
+4. After `B2_INSTALL_READY BUILD_ID=...`, configure the name, slots, role passwords and configuration mode under Startup. Start the server and wait for `B2_READY: HostOnline`.
+5. Connect using an actual game client, check role permissions and world persistence, then create a recoverable backup. Validate migration using an isolated copy before replacing an existing server.
 
-## Container images
+Start capacity planning at 3 vCPUs, 6144 MiB RAM and 30000 MiB instance disk; reserve additional physical disk for staging, images and backups. These are recommendations, not runtime gates. Tested Panel: Chinese-localized v1.15.3.0; Wings: v1.13.6; principal game build: 27094742. ARM64, every Panel/Wings combination and sustained full 16-player loads have not been validated.
 
-| Role | GHCR repository |
-| --- | --- |
-| Runtime · Runs the game | `ghcr.io/kerneli0/enshrouded-philo-b2` |
-| Installer · Installation and reinstallation | `ghcr.io/kerneli0/enshrouded-philo-b2-installer` |
+## Published images
 
-Use the same release tag for both images. The runtime image runs the game as a non-root user. The v1.1.0 build uses official Debian and a pinned GE-Proton build, with both image targets maintained in this project. Release assets include the versioned Egg, source code, checksums, security disclosures, and corresponding third-party source archives.
+| Role | GHCR reference |
+|---|---|
+| Runtime | `ghcr.io/kerneli0/enshrouded-philo-b2:v1.1.0` |
+| Installer | `ghcr.io/kerneli0/enshrouded-philo-b2-installer:v1.1.0` |
+
+The release preserves the tested R6 images. Their build-time RC1 labels and frozen development source are historical provenance; the public tags are v1.1.0. Manifest digests and matching SBOMs are available in the [release](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.0). Runtime is non-root; installer drops privileges to the instance volume owner before SteamCMD runs. v1.1.0 builds on official Debian and pinned GE-Proton 11-16 instead of a third-party community container base.
+
+## Security and limits
+
+The 2026-12-05 scan of each released image reported 3 Critical and 101 High records, including six fixable OpenSSL High records that were not patched in this tested release. Review the [release security disclosure](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.0/R6-security-review.md) before deployment. Historical scans are not assurances of current security. Game readiness is not a guarantee of public reachability, and a successful process exit does not prove a world was saved.
 
 ## Documentation and support
 
-- [Dependencies and build](DEPENDENCIES.md) · [Validation](VALIDATION.md) · [Security](SECURITY.md) · [Third-party software and licenses](THIRD-PARTY.md)
-- Include your Panel and Wings versions, the game build ID, CPU architecture, and redacted logs when [opening an issue](https://github.com/Kerneli0/Enshrouded-Philo-B2/issues).
-- Project source is licensed under [MIT](LICENSE). Third-party components retain their upstream licenses. SteamCMD downloads game content from Steam. Philo-B2 is a community project.
+[Deployment](docs/部署指南.md) · [Operations](OPERATIONS.md) · [Validation](VALIDATION.md) · [Security](SECURITY.md) · [SBOM](sbom/README.md) · [Dependencies/build](DEPENDENCIES.md) · [Changelog](CHANGELOG.md) · [Third-party notices](THIRD-PARTY.md)
+
+The detailed guides are currently in Simplified Chinese. For issues, include the Panel/Wings version, image identity, game build, CPU architecture, reproduction steps and sanitized logs. Never publish passwords, tokens, keys, private host addresses, full configuration or world files.
+
+First-party source is [MIT](LICENSE); third-party components retain their own licenses. Game content is downloaded from Steam and is not redistributed by this project. This is not an official Enshrouded or Pterodactyl product.

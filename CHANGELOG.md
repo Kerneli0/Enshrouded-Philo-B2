@@ -1,6 +1,13 @@
 # 变更记录
 
-## v1.1.0 RC1 · A2 R6
+## v1.1.0 · 正式发行（2026-12-10）
+
+- 采用官方 Debian 基础镜像和 GE-Proton 11-16，以自有锁定构建流程构建 runtime/installer，取消第三方社区基础镜像依赖。
+- 正式发行沿用实机验收 R6 双镜像，公开标签为 v1.1.0；冻结源码仍保留 RC1 构建标识。
+- 发布正式 Egg、双镜像、SHA-256、对应源码与 SBOM。见 [正式发行](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.0)。
+- 发行时保留已披露 OpenSSL 可修复风险，详见 [安全说明](SECURITY.md)。
+
+### R6 冻结源码变更
 
 - 支持旧社区 Steam SDK 目录中指向同目录 `steamclient.so` 的已知 `steamservice.so` 链接。更新通过暂存和目录交换完成，可以回滚未完成交换。
 - 存档与日志目录按大小写等价规则检查重叠，启动和自动更新共用路径保护。

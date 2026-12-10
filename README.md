@@ -1,38 +1,95 @@
-# Philo-B2 · 雾锁王国专用服务器
+# Philo-B2 · 雾锁王国专用服务器 Egg
 
 **简体中文** · [English](README.en.md)
 
-Philo-B2 为 Pterodactyl（翼龙面板）提供《雾锁王国》（Enshrouded）的 Egg 和 Linux amd64 容器镜像。导入 Egg 即可通过面板安装、运行和维护专用服务器，适用于新装和已有世界的迁移。
+**正式版本：v1.1.0｜平台：Pterodactyl（翼龙面板）/ Wings｜架构：Linux amd64｜原创源码：MIT**
 
-[下载 v1.1.0 Egg 与发行附件](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.0) · [v1.1.0 部署指南](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.0/Philo-B2-v1.1.0-deployment-zh-CN.md) · [v1.0.2 部署指南](https://github.com/Kerneli0/Enshrouded-Philo-B2/blob/v1.0.2/docs/部署指南.md) · [维护手册](OPERATIONS.md)
+Philo-B2 是面向《雾锁王国》（Enshrouded）专用服务器的独立社区 Egg 与双镜像项目。它保留翼龙面板原生安装、启停和维护方式，使用 GE-Proton 运行 Windows 专用服务器，并通过 SteamCMD 下载游戏；无需自行维护 Wine、SteamCMD 或专用宿主协调器。
 
-## 能做什么
+[正式发行与下载](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.0) · [正式 Egg](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.0/Philo-B2-v1.1.0-egg.json) · [部署指南](docs/部署指南.md) · [维护手册](OPERATIONS.md) · [校验清单](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.0/SHA256SUMS)
 
-| 功能 | 在翼龙中如何使用 |
-| --- | --- |
-| 自动安装与运行 | Wings 调用安装镜像，从 SteamCMD 安装专用服务器。运行镜像通过 Proton 启动游戏，面板显示就绪及停机日志。 |
-| 自动更新和文件校验 | 在「启动」里按需启用「启动时自动更新」和「校验游戏文件」。维护流程保护现有世界和配置。 |
-| 四角色及原生配置 | 在「启动」调整服名、人数和四角色密码，或切换到文件模式维护原生 JSON。 |
-| 备份、恢复及计划重启 | 使用翼龙自带的「备份」和「计划任务」。已有世界可先用副本验证迁移和回退。 |
+正式 Egg 的[仓库镜像副本](Philo-B2-v1.1.0-egg.json)与 Release 字节一致；优先从正式发行页下载并核对 SHA-256。
+
+## 主要功能
+
+| 功能 | 说明 |
+|---|---|
+| 面板原生安装 | 导入正式 Egg，Wings 调用 installer 自动下载 Steam Windows 专用服 |
+| 正常启动、停止及重启 | 真实游戏就绪日志、信号处理、剩余进程检查 |
+| 更新与文件校验 | 通过 AUTO_UPDATE / VALIDATE 控制维护；暂存、校验、事务恢复 |
+| 四角色密码 | Admin、Friend、Guest、Visitor，支持继承或显式修改 |
+| 游戏配置 | 名称、1–16 人、难度、聊天和常用倍率；支持原生 JSON 文件模式 |
+| 世界保护 | 更新前保护配置及世界；保留未登记资产、恢复未完成交换 |
+| 备份与恢复 | 使用面板原生备份，恢复后以游戏内世界复核为准 |
+| 计划任务 | 面板原生定时重启、停服和备份 |
+| 通用部署 | 不绑定指定节点、域名、实例 ID、私人授权或额外宿主协调器 |
+
+## v1.1.0 主要变化
+
+- 不再以第三方社区运行镜像为基础：采用官方 Debian 基础镜像、精确依赖锁表及 GE-Proton 11-16，自有构建流程生成两张镜像。
+- 加强旧 Steam SDK 链接迁移、保存/日志目录大小写路径保护、资产交换恢复及实际镜像与扫描证据绑定。
+- 完成 A2 独立构建复验、A3 翼龙实机验收、A4 公开发行核对；保留已知安全风险与未实测范围，不宣称零漏洞或覆盖全部环境。
 
 ## 快速开始
 
-1. 准备 Linux x86_64（amd64）节点，确认 Pterodactyl Panel、Wings 和 Docker 可用。分配游戏客户端可访问的 UDP 查询端口。
-2. 从 [Releases](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases) 选择正式版本，下载该版本的 Egg，并按发行页核对 SHA-256 与两张镜像引用。
-3. 在管理后台「预设组」导入 Egg，再到「服务器」新建实例。「跳过安装脚本」保持未选。安装完成后在「启动」设置名称、人数和角色权限。
-4. 在「控制台」开机。出现 `B2_READY: HostOnline` 后，从游戏客户端确认可加入。
+1. 准备已正常工作的 Linux amd64 节点、Panel、Wings、Docker，以及客户端可访问的 UDP 查询端口。未部署翼龙时先参考 [Pterodactyl 官方文档](https://pterodactyl.io/)。
+2. 下载 Release 中的 `Philo-B2-v1.1.0-egg.json`，按 [部署指南](docs/部署指南.md) 核对 SHA-256。不要使用仓库中用于开发复验的 RC1 本地 Egg。
+3. 管理后台「预设组」导入 Egg；核对 runtime 与 installer 均为 v1.1.0。创建服务器，配置主分配、资源与备份配额，不勾选「跳过安装脚本」。
+4. 安装日志出现 `B2_INSTALL_READY BUILD_ID=...` 后，进入「启动」设置服名、人数、四角色密码与配置模式。
+5. 「控制台」开机，等待 `B2_READY: HostOnline`，再由游戏客户端实际加入、核对角色与世界，创建首份备份。
 
-## 两张镜像
+普通服主不需要 SSH 或手工 Docker 命令。已有世界先迁移副本，验收后再切换现役实例；详见 [维护手册](OPERATIONS.md)。
 
-| 用途 | GHCR 仓库 |
-| --- | --- |
-| Runtime · 日常运行 | `ghcr.io/kerneli0/enshrouded-philo-b2` |
-| Installer · 初装与重装 | `ghcr.io/kerneli0/enshrouded-philo-b2-installer` |
+## 资源与兼容性
 
-两张镜像使用同一发行版本的标签。运行镜像以非 root 用户启动游戏。v1.1.0 的构建以官方 Debian 和锁定的 GE-Proton 为基础，项目自有构建流程提供双镜像。发行附件提供版本化 Egg、源码、校验清单、安全披露和对应的第三方源码。
+| 项目 | 建议或范围 |
+|---|---|
+| 节点 | Linux x86_64 / amd64；Panel、Wings、Docker 正常运行 |
+| 资源起配 | 3 vCPU、6144 MiB RAM、30000 MiB 实例磁盘；按负载调整 |
+| 网络 | 可从客户端访问的主分配 UDP 端口；节点能访问 GHCR，维护容器能访问 Steam |
+| 容量 | 另留宿主镜像、更新暂存和独立备份空间；面板配额不等于物理剩余空间 |
+| 实测 | 汉化 Panel v1.15.3.0、Wings v1.13.6；主要游戏 build 27094742 |
 
-## 文档与反馈
+上述资源是建议而非硬性门禁。ARM64、满 16 人多日压力及全部面板版本未验证。Steam 游戏 build 随公开分支变化，镜像标签不是游戏版本锁。
 
-- [依赖与构建](DEPENDENCIES.md) · [验证说明](VALIDATION.md) · [安全报告](SECURITY.md) · [第三方组件与许可](THIRD-PARTY.md)
-- [提交问题](https://github.com/Kerneli0/Enshrouded-Philo-B2/issues)时请附 Panel/Wings 版本、游戏 build ID、CPU 架构与脱敏日志。
-- 项目源码采用 [MIT](LICENSE)。第三方组件各自适用上游许可。SteamCMD 从 Steam 下载游戏内容。本项目为社区项目。
+## 正式双镜像
+
+| 用途 | 镜像 |
+|---|---|
+| Runtime | `ghcr.io/kerneli0/enshrouded-philo-b2:v1.1.0` |
+| Installer | `ghcr.io/kerneli0/enshrouded-philo-b2-installer:v1.1.0` |
+
+正式 manifest 摘要见下表及发行页。两者须使用同一发行版本；运行镜像以非 root 用户启动游戏，installer 仅在安装/重装阶段由 Wings 调用并在下载前降权。
+
+| 角色 | Manifest SHA-256 |
+|---|---|
+| Runtime | `sha256:d59e79ed2e2a4339ec484eb987b9063d32f1827e1782c4a994f1af5045cc0e37` |
+| Installer | `sha256:24e7382ee65c80b4b9b4b0253fa32a3b9cf716c1f4b65a28fd82bd6437a75dd7` |
+
+正式镜像来自已实测的 R6 构建，因此内部标签和冻结源码保留 RC1 身份；公开 GHCR 标签是 v1.1.0，不应通过重命名本地候选 Egg 或自行重新构建来替代发行制品。
+
+## 安全与适用边界
+
+v1.1.0 沿用实机验收双镜像。2026-12-05 同库扫描每张镜像记录 3 Critical、101 High，其中 6 条 OpenSSL High 有修复版本但未纳入本次镜像。详见 [安全说明](SECURITY.md) 及 [正式风险披露](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.0/R6-security-review.md)。扫描报告不是当前实时漏洞保证。使用前请评估风险，保持节点基础设施受支持并定期保存可恢复备份。
+
+游戏就绪不等于公网连接成功，进程正常退出也不等于世界已保存；以实际客户端进入、存档及重载验收为准。
+
+## 文档索引
+
+| 文档 | 内容 |
+|---|---|
+| [部署指南](docs/部署指南.md) | 下载校验、导入 Egg、创建服务器、首次联机与验收 |
+| [维护手册](OPERATIONS.md) | 电源、配置、更新、备份恢复、计划、迁移与故障排查 |
+| [验证说明](VALIDATION.md) | A2/A3/A4 实测范围与限制 |
+| [安全说明](SECURITY.md) | 已知风险、报告漏洞 |
+| [SBOM](sbom/README.md) | 正式双镜像组件清单及历史归档 |
+| [构建与依赖](DEPENDENCIES.md) | 开发者复验，不是普通服主安装教程 |
+| [版本变更](CHANGELOG.md) | 版本历史 |
+| [第三方组件和许可](THIRD-PARTY.md) | 许可及对应源码；实际发行附件见 Release |
+| [v1.0.2 历史部署指南](https://github.com/Kerneli0/Enshrouded-Philo-B2/blob/v1.0.2/docs/部署指南.md) | 旧版存量用户 |
+
+## 反馈与许可
+
+请在 [GitHub Issues](https://github.com/Kerneli0/Enshrouded-Philo-B2/issues) 提供 Panel/Wings 版本、镜像身份、游戏 build、架构、复现步骤和脱敏日志。不要公开密码、Token、密钥、私人节点地址、完整原生配置或世界存档。
+
+本项目原创源码采用 [MIT](LICENSE)。Debian、GE-Proton、Wine、SteamCMD 及其他第三方组件仍适用各自许可。游戏文件由 Steam 下载，本项目不分发游戏资源，不属于游戏开发商或翼龙官方。
