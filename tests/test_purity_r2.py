@@ -84,7 +84,10 @@ class IdentityTests(unittest.TestCase):
         with self.assertRaises(OSError):
             self.prepare()
         self.directory.unlink()
-        self.directory.mkdir(mode=0o755)
+        self.directory.mkdir(mode=0o700)
+        # chmod is independent of the caller's umask. Assert the bad fixture.
+        self.directory.chmod(0o755)
+        self.assertEqual(stat.S_IMODE(self.directory.stat().st_mode), 0o755)
         with self.assertRaises(OSError):
             self.prepare()
 
