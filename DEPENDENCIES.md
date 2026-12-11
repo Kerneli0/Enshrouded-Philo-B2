@@ -1,6 +1,6 @@
 # 构建与依赖说明
 
-本维护分支为 v1.1.1-rc1 本地候选，尚未实构建或放行。v1.1.0 正式公开镜像仍采用已经验收的 R6 构建，历史依赖与源码见正式 Release。此页是开发者复验指南，不是服主部署指南。不得将重新构建的制品直接视为已发布镜像。普通部署请使用 [Release](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.0) 的正式 Egg 与 GHCR 镜像。v1.0.2 的历史构建说明随该标签保存。
+v1.1.1 正式双镜像沿用冻结 RC2-F2，不重建。此页是开发者复验指南，不是普通服主安装教程。普通部署请使用 [Release](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.1) 的正式 Egg 与 GHCR 镜像。历史版本见各自标签。
 
 ## 构建输入
 
@@ -14,7 +14,7 @@ Linux amd64、Docker Engine、BuildKit/buildx、Bash、Python 3.11 或更新版�
 
 更新依赖时，用当前签名的 Debian 稳定版和安全索引重新解析受支持 amd64 基础镜像的完整清单，再更新锁表、CA 引导和快照来源等对应输入。以两个镜像角色的实际安装清单及同条件扫描为准。[第三方源码与许可](THIRD-PARTY.md)
 
-候选新增 OpenSSL 3.5.10-1~deb13u1 三包锁定。对应最终包清单的[源码定位索引](docs/DEBIAN-SOURCES-v1.1.1-rc1.tsv)是从锁表生成的，非实际镜像完整历史层证据；需在实际构建后补齐对应源码和物料清单。独立 VM 施工见 [维护候选验收](docs/v1.1.1-rc1-validation.md)。
+本轮新增 OpenSSL 3.5.10-1~deb13u1 三包锁定。对应最终包清单的[源码定位索引](docs/DEBIAN-SOURCES-v1.1.1-rc1.tsv)是从锁表生成的，非实际镜像完整历史层证据；本次发行补充实际 SBOM 与对应源码记录，完整性边界见 [发行记录](docs/v1.1.1-release.md)。独立 VM 施工见 [维护候选验收](docs/v1.1.1-rc1-validation.md)。
 
 ## 本地候选构建
 
@@ -25,7 +25,7 @@ bash build-check.sh
 bash build-check.sh --no-winbind
 ```
 
-建立 Proton 对照时先验证 11-9，再构建 11-16 默认候选和裁剪试验镜像。R6 定向复验直接构建 11-16 默认双镜像。脚本检查两个目标的平台、入口、用户、信号、共同构建摘要、安装包及兼容层。实构建和冒烟均通过时输出 `PHILO_BUILD_PASS`。默认开发标签为 `local/philo-b2:v1.1.1-rc1`、`local/philo-b2-installer:v1.1.1-rc1`，对照标签另加 `-proton11-9`。脚本按示例用 `bash` 或 `sh` 调用。
+建立 Proton 对照时先验证 11-9，再构建 11-16 默认候选和裁剪试验镜像。R6 定向复验直接构建 11-16 默认双镜像。脚本检查两个目标的平台、入口、用户、信号、共同构建摘要、安装包及兼容层。实构建和冒烟均通过时输出 `PHILO_BUILD_PASS`。默认开发标签为 `local/philo-b2:v1.1.1-rc2`、`local/philo-b2-installer:v1.1.1-rc2`，对照标签另加 `-proton11-9`。脚本按示例用 `bash` 或 `sh` 调用。
 
 ```bash
 PYTHONPATH=image:tests python3 -B -m unittest discover -s tests

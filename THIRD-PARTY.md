@@ -17,6 +17,10 @@
 
 本项目并非游戏或面板官方项目，不主张上游项目对本项目提供背书。
 
+## v1.1.1 对应源码
+
+RC2-F2 继续使用同一 GE-Proton 11-16 及兼容调整。最终 164 个 Debian 包与 R6 的源版本仅有三项 OpenSSL 更新；使用 [v1.1.0 Release](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.0) 对应源码附件，按该版 SHA256SUMS 核对，并提供本次新增 OpenSSL 3.5.10-1~deb13u1 的完整 .dsc、原始归档、Debian 打包归档和签名文件。本版 Release 附件 `RC2-F2-DEBIAN-SOURCE-INDEX.tsv` 合并最终 164 项与 3 项已知历史替换版本，不宣称穷尽不可变基础层。完整新增源码附件仍须完成归档后再发布 Release；索引链接本身不等同实际对应源码。各组件原许可证继续适用。
+
 ## v1.1.0 正式发行对应源码
 
 正式 R6 构建直接使用官方 Debian。GE-Proton 版本和源码提交见 `image/base/proton.lock.tsv`，两个版本的发行归档均自带发行许可。源码许可和版权告知见 `image/licenses`。`image/base/prepare-proton.py` 保留来自旧版上游配方的 lsteamclient 兼容调整及版权告知。正式发行对应源码以 [v1.1.0 Release](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.0) 的实际附件为准，包括 Debian、GE-Proton 11-16 及相关组件归档。先下载 [SHA256SUMS](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.0/SHA256SUMS) 并校验，再按 [Debian 源码索引](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.0/R6-DEBIAN-SOURCE-INDEX.tsv) 和 [GE-Proton 组件来源](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.0/R6-GE-Proton11-16-components.md) 定位精确版本；不要以 v1.0.2 的源码归档替代 v1.1.0。历史许可证副本不代替新归档内的许可通知。

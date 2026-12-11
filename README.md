@@ -2,15 +2,15 @@
 
 **简体中文** · [English](README.en.md)
 
-**正式版本：v1.1.0｜平台：Pterodactyl（翼龙面板）/ Wings｜架构：Linux amd64｜原创源码：MIT**
+**正式版本：v1.1.1｜平台：Pterodactyl（翼龙面板）/ Wings｜架构：Linux amd64｜原创源码：MIT**
 
 Philo-B2 是面向《雾锁王国》（Enshrouded）专用服务器的独立社区 Egg 与双镜像项目。它保留翼龙面板原生安装、启停和维护方式，使用 GE-Proton 运行 Windows 专用服务器，并通过 SteamCMD 下载游戏；无需自行维护 Wine、SteamCMD 或专用宿主协调器。
 
-[正式发行与下载](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.0) · [正式 Egg](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.0/Philo-B2-v1.1.0-egg.json) · [部署指南](docs/部署指南.md) · [维护手册](OPERATIONS.md) · [校验清单](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.0/SHA256SUMS)
+[正式发行与下载](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.1) · [正式 Egg](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.1/Philo-B2-v1.1.1-egg.json) · [部署指南](docs/部署指南.md) · [维护手册](OPERATIONS.md) · [校验清单](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.1/SHA256SUMS)
 
-正式 Egg 的[仓库镜像副本](Philo-B2-v1.1.0-egg.json)与 Release 字节一致；优先从正式发行页下载并核对 SHA-256。
+正式 Egg 的[仓库镜像副本](Philo-B2-v1.1.1-egg.json)与 Release 字节一致；优先从正式发行页下载并核对 SHA-256。
 
-> 本维护分支的 `v1.1.1-rc1` 为未发布本地候选；正式部署仍使用 v1.1.0 Release。开发者见[候选验证流程](docs/v1.1.1-rc1-validation.md)。
+> 正式镜像沿用 RC2-F2 已验收制品；内部版本仍为 RC2。开发候选 Egg 不用于普通部署。发行范围见 [v1.1.1 发行记录](docs/v1.1.1-release.md)。
 
 ## 主要功能
 
@@ -26,17 +26,22 @@ Philo-B2 是面向《雾锁王国》（Enshrouded）专用服务器的独立社�
 | 计划任务 | 面板原生定时重启、停服和备份 |
 | 通用部署 | 不绑定指定节点、域名、实例 ID、私人授权或额外宿主协调器 |
 
-## v1.1.0 主要变化
+## v1.1.1 主要变化
+
+- OpenSSL 三包升级至 3.5.10-1~deb13u1；修正日志轮换、下载时限、停止期限及 11 项面板数值规则。
+- Machine-ID 使用 Wings 只读注入或容器临时备用身份；同层清理安装日志和旧 debconf 副本。
+
+### 继承的 v1.1.0 基础
 
 - 不再以第三方社区运行镜像为基础：采用官方 Debian 基础镜像、精确依赖锁表及 GE-Proton 11-16，自有构建流程生成两张镜像。
 - 加强旧 Steam SDK 链接迁移、保存/日志目录大小写路径保护、资产交换恢复及实际镜像与扫描证据绑定。
-- 完成 A2 独立构建复验、A3 翼龙实机验收、A4 公开发行核对；保留已知安全风险与未实测范围，不宣称零漏洞或覆盖全部环境。
+- v1.1.0 完成 A2/A3/A4 历史验收；本轮 RC2-F2 完成独立构建、纯净度及定向实机验收；保留已知安全风险与未实测范围，不宣称零漏洞或覆盖全部环境。
 
 ## 快速开始
 
 1. 准备已正常工作的 Linux amd64 节点、Panel、Wings、Docker，以及客户端可访问的 UDP 查询端口。未部署翼龙时先参考 [Pterodactyl 官方文档](https://pterodactyl.io/)。
-2. 下载 Release 中的 `Philo-B2-v1.1.0-egg.json`，按 [部署指南](docs/部署指南.md) 核对 SHA-256。不要使用仓库中用于开发复验的 RC1 本地 Egg。
-3. 管理后台「预设组」导入 Egg；核对 runtime 与 installer 均为 v1.1.0。创建服务器，配置主分配、资源与备份配额，不勾选「跳过安装脚本」。
+2. 下载 Release 中的 `Philo-B2-v1.1.1-egg.json`，按 [部署指南](docs/部署指南.md) 核对 SHA-256。不要使用仓库中用于开发复验的 RC2 本地 Egg。
+3. 管理后台「预设组」导入 Egg；核对 runtime 与 installer 均为 v1.1.1。创建服务器，配置主分配、资源与备份配额，不勾选「跳过安装脚本」。
 4. 安装日志出现 `B2_INSTALL_READY BUILD_ID=...` 后，进入「启动」设置服名、人数、四角色密码与配置模式。
 5. 「控制台」开机，等待 `B2_READY: HostOnline`，再由游戏客户端实际加入、核对角色与世界，创建首份备份。
 
@@ -50,7 +55,7 @@ Philo-B2 是面向《雾锁王国》（Enshrouded）专用服务器的独立社�
 | 资源起配 | 3 vCPU、6144 MiB RAM、30000 MiB 实例磁盘；按负载调整 |
 | 网络 | 可从客户端访问的主分配 UDP 端口；节点能访问 GHCR，维护容器能访问 Steam |
 | 容量 | 另留宿主镜像、更新暂存和独立备份空间；面板配额不等于物理剩余空间 |
-| 实测 | 汉化 Panel v1.15.3.0、Wings v1.13.6；主要游戏 build 27094742 |
+| 实测 | 历史汉化 Panel v1.15.3.0；本次 Wings v1.13.6、游戏 build 27235125 |
 
 上述资源是建议而非硬性门禁。ARM64、满 16 人多日压力及全部面板版本未验证。Steam 游戏 build 随公开分支变化，镜像标签不是游戏版本锁。
 
@@ -58,21 +63,21 @@ Philo-B2 是面向《雾锁王国》（Enshrouded）专用服务器的独立社�
 
 | 用途 | 镜像 |
 |---|---|
-| Runtime | `ghcr.io/kerneli0/enshrouded-philo-b2:v1.1.0` |
-| Installer | `ghcr.io/kerneli0/enshrouded-philo-b2-installer:v1.1.0` |
+| Runtime | `ghcr.io/kerneli0/enshrouded-philo-b2:v1.1.1` |
+| Installer | `ghcr.io/kerneli0/enshrouded-philo-b2-installer:v1.1.1` |
 
 正式 manifest 摘要见下表及发行页。两者须使用同一发行版本；运行镜像以非 root 用户启动游戏，installer 仅在安装/重装阶段由 Wings 调用并在下载前降权。
 
 | 角色 | Manifest SHA-256 |
 |---|---|
-| Runtime | `sha256:d59e79ed2e2a4339ec484eb987b9063d32f1827e1782c4a994f1af5045cc0e37` |
-| Installer | `sha256:24e7382ee65c80b4b9b4b0253fa32a3b9cf716c1f4b65a28fd82bd6437a75dd7` |
+| Runtime | `sha256:07e2918acb329e5415688f864a6dad49bee8fd8749196f6ff86b8286e987721c` |
+| Installer | `sha256:b94cd7cdb292cc5c685b449bf01f109c2b1c1f8dfb0fd12672eba89e052bb493` |
 
-正式镜像来自已实测的 R6 构建，因此内部标签和冻结源码保留 RC1 身份；公开 GHCR 标签是 v1.1.0，不应通过重命名本地候选 Egg 或自行重新构建来替代发行制品。
+正式镜像来自已实测的 RC2-F2 构建，因此内部标签和冻结源码保留 RC2 身份；公开 GHCR 标签是 v1.1.1，不应通过重命名本地候选 Egg 或自行重新构建来替代发行制品。
 
 ## 安全与适用边界
 
-v1.1.0 沿用实机验收双镜像。2026-12-05 同库扫描每张镜像记录 3 Critical、101 High，其中 6 条 OpenSSL High 有修复版本但未纳入本次镜像。详见 [安全说明](SECURITY.md) 及 [正式风险披露](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.0/R6-security-review.md)。扫描报告不是当前实时漏洞保证。使用前请评估风险，保持节点基础设施受支持并定期保存可恢复备份。
+2026-12-10 UTC 同库扫描每张镜像记录 3 Critical、115 High，OpenSSL 六条 High 不再报告。D-Bus/glibc 共 11 条可修复 High 未纳入本次镜像，维护者接受剩余风险。详见 [安全说明](SECURITY.md) 及 [正式风险披露](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.1/RC2-F2-security-review.md)。扫描报告不是当前实时漏洞保证。使用前请评估风险，保持节点基础设施受支持并定期保存可恢复备份。
 
 游戏就绪不等于公网连接成功，进程正常退出也不等于世界已保存；以实际客户端进入、存档及重载验收为准。
 
