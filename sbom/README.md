@@ -2,7 +2,7 @@
 
 ## v1.1.1 清单
 
-Release 附件 `RC2-F2-runtime.cdx.json` 与 `RC2-F2-installer.cdx.json` 是 2026-12-10 UTC 原始 Trivy 0.77.0 CycloneDX 输出。各 165 个识别组件（Debian OS + 164 包），保持实际扫描时 RC2 Config identity；与正式 GHCR manifest 的绑定见 `PUBLISHED-IMAGES.json` 及 [发行记录](../docs/v1.1.1-release.md)。各 23 个有序 DiffID，原构建和远程 Config 字节相同。SBOM 不保证覆盖兼容层全部嵌套组件或运行时下载内容。
+Release 附件 `RC2-F2-runtime.cdx.json` 与 `RC2-F2-installer.cdx.json` 是 2026-12-10 UTC 原始 Trivy 0.77.0 CycloneDX 输出。各 165 个识别组件（Debian OS + 164 包），保持实际扫描时 RC2 Config identity；与正式 GHCR manifest 的绑定见 `PUBLISHED-IMAGES.json` 及 [发行记录](../docs/v1.1.1-release.md)。各含 23 个 DiffID 属性；SBOM 中属性列表不作为有序 RootFS 层清单。原构建与远程 Config 字节相同，有序 DiffID 在独立构建及正式镜像发布验收中另行核对。SBOM 不保证覆盖兼容层全部嵌套组件或运行时下载内容。
 
 ## v1.1.0 正式发行清单
 

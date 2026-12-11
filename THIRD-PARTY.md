@@ -19,7 +19,7 @@
 
 ## v1.1.1 对应源码
 
-RC2-F2 继续使用同一 GE-Proton 11-16 及兼容调整。最终 164 个 Debian 包与 R6 的源版本仅有三项 OpenSSL 更新；使用 [v1.1.0 Release](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.0) 对应源码附件，按该版 SHA256SUMS 核对，并提供本次新增 OpenSSL 3.5.10-1~deb13u1 的完整 .dsc、原始归档、Debian 打包归档和签名文件。本版 Release 附件 `RC2-F2-DEBIAN-SOURCE-INDEX.tsv` 合并最终 164 项与 3 项已知历史替换版本，不宣称穷尽不可变基础层。完整新增源码附件仍须完成归档后再发布 Release；索引链接本身不等同实际对应源码。各组件原许可证继续适用。
+RC2-F2 继续使用同一 GE-Proton 11-16 及兼容调整。最终 164 个 Debian 包与 R6 的源版本仅有三项 OpenSSL 更新；使用 [v1.1.0 Release](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.0) 对应源码附件，按该版 SHA256SUMS 核对，并提供本次新增 OpenSSL 3.5.10-1~deb13u1 的完整 .dsc、原始归档、Debian 打包归档和签名文件。本版 Release 附件 `RC2-F2-DEBIAN-SOURCE-INDEX.tsv` 合并最终 164 项与 3 项已知历史替换版本，不宣称穷尽不可变基础层。本次新增实际对应源码见 [RC2-F2-openssl-corresponding-source.tar.gz](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.1/RC2-F2-openssl-corresponding-source.tar.gz)，SHA-256 `8257b6e45adf53f5f26d73a9e9d72c3ed50664ce0c45487cebe377007cec59f8`（53,364,827 字节）。旧版 OpenSSL 3.5.9-1~deb13u1 如需补取，可从 [Debian Snapshot 精确版本](https://snapshot.debian.org/package/openssl/3.5.9-1~deb13u1/) 获取；不要从滚动安全池取替代版本。历史未变化源码继续使用 v1.1.0 Release 实际附件并保持获取渠道；索引不等同实际对应源码。各组件原许可证继续适用。
 
 ## v1.1.0 正式发行对应源码
 
