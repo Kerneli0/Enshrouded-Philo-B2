@@ -10,7 +10,7 @@ Philo-B2 is an independent community Egg and container-image project for Enshrou
 
 The [repository copy of the stable Egg](Philo-B2-v1.1.1-egg.json) is byte-identical to the release asset. Prefer the release and verify SHA-256.
 
-> The public tags preserve the tested RC2-F2 images. Their internal RC2 identity is intentional. See [release scope](docs/v1.1.1-release.md).
+> The public tags preserve the tested RC2-F2 images. Their internal RC2 identity is intentional. The repository root exposes only the public Egg; development candidates are in `tools/candidates/` and historical test fixtures in `tests/fixtures/eggs/`. See [release scope](docs/v1.1.1-release.md).
 
 ## Features
 
@@ -26,7 +26,7 @@ The [repository copy of the stable Egg](Philo-B2-v1.1.1-egg.json) is byte-identi
 ## Quick start
 
 1. Prepare a working Linux x86_64 (amd64) node with Panel, Wings and Docker. See the [official Pterodactyl documentation](https://pterodactyl.io/) if needed.
-2. Download the official v1.1.1 Egg from Releases and check its SHA-256. Do not use the historical RC2 local-test Egg from the frozen source tree.
+2. Download the official v1.1.1 Egg from Releases and check its SHA-256. Do not use local-test Eggs in `tools/candidates/` or the frozen source tree.
 3. Import the Egg into a Nest, confirm both v1.1.1 GHCR image references, and create a server with a client-reachable UDP query allocation. Leave **Skip Egg Install Script** unchecked.
 4. After `B2_INSTALL_READY BUILD_ID=...`, configure the name, slots, role passwords and configuration mode under Startup. Start the server and wait for `B2_READY: HostOnline`.
 5. Connect using an actual game client, check role permissions and world persistence, then create a recoverable backup. Validate migration using an isolated copy before replacing an existing server.

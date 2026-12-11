@@ -6,10 +6,10 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 VERSION=(ROOT/'image/VERSION').read_text().strip()
-OUTPUT=ROOT/f'Philo-B2-{VERSION}-egg.json'
+OUTPUT=ROOT/'tools/candidates'/f'Philo-B2-{VERSION}-egg.json'
 
 def generate():
-    egg=json.loads((ROOT/'Philo-B2-v1.1.0-egg.json').read_text())
+    egg=json.loads((ROOT/'tests/fixtures/eggs/Philo-B2-v1.1.0-egg.json').read_text())
     catalog=json.loads((ROOT/'image/schema/enshrouded-config.zh-CN.json').read_text())
     egg['name']='Philo-B2 '+VERSION
     egg['docker_images']={'Philo-B2 '+VERSION:'~local/philo-b2:'+VERSION}

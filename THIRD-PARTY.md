@@ -29,7 +29,7 @@ RC2-F2 继续使用同一 GE-Proton 11-16 及兼容调整。最终 164 个 Debia
 
 ### Debian
 
-[DEBIAN-SOURCES.tsv](docs/DEBIAN-SOURCES.tsv) 来自两张镜像实际共有的 Debian 包安装记录及历史层，包含 179 条二进制包/版本记录、112 组对应源码包/版本；涵盖最后文件系统中 164 个包及被更新覆盖的旧层版本。按 `source_package`、`source_version` 查找，而非仅按二进制包的版本或当前 Debian stable 版本查找。
+[v1.0.2 Debian 源码索引](docs/archive/v1.0.2-DEBIAN-SOURCES.tsv) 来自两张镜像实际共有的 Debian 包安装记录及历史层，包含 179 条二进制包/版本记录、112 组对应源码包/版本；涵盖最后文件系统中 164 个包及被更新覆盖的旧层版本。按 `source_package`、`source_version` 查找，而非仅按二进制包的版本或当前 Debian stable 版本查找。
 
 每行提供精确版本的 [Debian Snapshot](https://snapshot.debian.org/) 源码归档入口及 Debian Sources 浏览入口。对应源码包括该版本的 .dsc、原始源码（如适用）、Debian 打包源码/补丁及构建文件；下载归档时应按 .dsc 检查对应文件及校验值。浏览入口不等于完整可下载源码档案。
 

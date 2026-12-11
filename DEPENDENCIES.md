@@ -14,9 +14,11 @@ Linux amd64、Docker Engine、BuildKit/buildx、Bash、Python 3.11 或更新版�
 
 更新依赖时，用当前签名的 Debian 稳定版和安全索引重新解析受支持 amd64 基础镜像的完整清单，再更新锁表、CA 引导和快照来源等对应输入。以两个镜像角色的实际安装清单及同条件扫描为准。[第三方源码与许可](THIRD-PARTY.md)
 
-本轮新增 OpenSSL 3.5.10-1~deb13u1 三包锁定。对应最终包清单的[源码定位索引](docs/DEBIAN-SOURCES-v1.1.1-rc1.tsv)是从锁表生成的，非实际镜像完整历史层证据；本次发行补充实际 SBOM 与对应源码记录，完整性边界见 [发行记录](docs/v1.1.1-release.md)。独立 VM 施工见 [维护候选验收](docs/v1.1.1-rc1-validation.md)。
+本轮新增 OpenSSL 3.5.10-1~deb13u1 三包锁定。对应最终包清单的[历史锁表源码定位索引](docs/archive/DEBIAN-SOURCES-v1.1.1-rc1.tsv)是从锁表生成的，非实际镜像完整历史层证据；本次发行补充实际 SBOM 与对应源码记录，完整性边界见 [发行记录](docs/v1.1.1-release.md)。RC1/R2 施工记录已归档至 [历史文档](docs/archive/README.md)，不作为当前操作指令。v1.1.1 复验应检出发行记录中的冻结构建提交；本分支仅保留开发工具。
 
-## 本地候选构建
+## 本地候选构建（开发者）
+
+正式 Egg 只保留在仓库根目录；历史测试基线位于 `tests/fixtures/eggs/`，候选生成输出位于 `tools/candidates/`。内部 RC2 版本用于复现，不能代替公开 GHCR v1.1.1。
 
 ```bash
 bash build.sh --dry-run
@@ -31,7 +33,11 @@ bash build-check.sh --no-winbind
 PYTHONPATH=image:tests python3 -B -m unittest discover -s tests
 ```
 
-测试涵盖安装与更新事务、游戏文件校验、存档保护、中断恢复及 A2 检查。独立 A2 审核包曾提供 `run-a2.sh` 取证入口，该包装器不在冻结公开源码树中。从源码检出目录也可执行下列命令。请替换策略日志路径。
+测试涵盖安装与更新事务、游戏文件校验、存档保护、中断恢复及 A2 检查。
+
+## 历史 A2 深度复验（按需，不是普通维护发布的必经流程）
+
+以下保留原独立构建与出网验证方法，供专项复验使用。独立 A2 审核包曾提供 `run-a2.sh` 取证入口，该包装器不在冻结公开源码树中。从源码检出目录也可执行下列命令。请替换策略日志路径。
 
 ```bash
 sh image/base/proton-archive.sh fetch image/base/proton.lock.tsv 11-16 ../proton-inputs

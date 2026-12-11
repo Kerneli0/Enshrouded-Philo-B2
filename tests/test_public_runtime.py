@@ -13,13 +13,13 @@ from runtime.b2.lifecycle import StopLatch, Result
 from test_update import installed, BUILD
 
 ROOT = Path(__file__).resolve().parents[1]
-EGG = ROOT / "Philo-B2-v1.0.2-egg.json"
+EGG = ROOT / "tests/fixtures/eggs/Philo-B2-v1.0.2-egg.json"
 TEMPLATE = ROOT / "image/schema/native-template.sanitized.json"
 
 class PublicEgg(unittest.TestCase):
     def test_rc1_keeps_the_published_egg_contract_and_matches_the_image_command(self):
         baseline = json.loads(EGG.read_text())
-        candidate = json.loads((ROOT / "Philo-B2-v1.1.0-rc1-egg.json").read_text())
+        candidate = json.loads((ROOT / "tests/fixtures/eggs/Philo-B2-v1.1.0-rc1-egg.json").read_text())
         self.assertEqual(list(candidate["docker_images"].values()), ["~local/philo-b2:v1.1.0-rc1"])
         install = candidate["scripts"]["installation"]
         self.assertEqual(install["container"], "local/philo-b2-installer:v1.1.0-rc1")

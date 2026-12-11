@@ -177,8 +177,8 @@ class CleanupTests(unittest.TestCase):
         self.assertEqual(packages.count("\nRUN "), 1)
 
     def test_r2_egg_changes_only_identity_fields(self):
-        r1 = json.loads((ROOT / "Philo-B2-v1.1.1-rc1-egg.json").read_text())
-        r2 = json.loads((ROOT / "Philo-B2-v1.1.1-rc2-egg.json").read_text())
+        r1 = json.loads((ROOT / "tests/fixtures/eggs/Philo-B2-v1.1.1-rc1-egg.json").read_text())
+        r2 = json.loads((ROOT / "tools/candidates/Philo-B2-v1.1.1-rc2-egg.json").read_text())
         self.assertEqual(list(r2["docker_images"].values()), ["~local/philo-b2:v1.1.1-rc2"])
         self.assertEqual(r2["scripts"]["installation"]["container"], "local/philo-b2-installer:v1.1.1-rc2")
         r1["name"] = r2["name"]

@@ -151,7 +151,7 @@ class BootstrapTests(unittest.TestCase):
 class CandidateTests(unittest.TestCase):
     def test_egg_generator_and_pcre(self):
         subprocess.run([sys.executable,str(ROOT/'tools/generate-candidate-egg.py'),'--check'],check=True)
-        egg=json.loads((ROOT/'Philo-B2-v1.1.1-rc2-egg.json').read_text());old=json.loads((ROOT/'Philo-B2-v1.1.0-egg.json').read_text())
+        egg=json.loads((ROOT/'tools/candidates/Philo-B2-v1.1.1-rc2-egg.json').read_text());old=json.loads((ROOT/'tests/fixtures/eggs/Philo-B2-v1.1.0-egg.json').read_text())
         self.assertEqual(len(egg['variables']),27)
         self.assertEqual([v['env_variable'] for v in egg['variables']],[v['env_variable'] for v in old['variables']])
         rows=config.public_variables()

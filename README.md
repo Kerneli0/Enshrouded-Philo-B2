@@ -10,7 +10,7 @@ Philo-B2 是面向《雾锁王国》（Enshrouded）专用服务器的独立社�
 
 正式 Egg 的[仓库镜像副本](Philo-B2-v1.1.1-egg.json)与 Release 字节一致；优先从正式发行页下载并核对 SHA-256。
 
-> 正式镜像沿用 RC2-F2 已验收制品；内部版本仍为 RC2。开发候选 Egg 不用于普通部署。发行范围见 [v1.1.1 发行记录](docs/v1.1.1-release.md)。
+> 正式镜像沿用 RC2-F2 已验收制品；内部版本仍为 RC2。根目录仅提供正式 Egg；开发候选 Egg 位于 `tools/candidates/`，历史测试样本位于 `tests/fixtures/eggs/`，均不用于普通部署。发行范围见 [v1.1.1 发行记录](docs/v1.1.1-release.md)。
 
 ## 主要功能
 
@@ -40,7 +40,7 @@ Philo-B2 是面向《雾锁王国》（Enshrouded）专用服务器的独立社�
 ## 快速开始
 
 1. 准备已正常工作的 Linux amd64 节点、Panel、Wings、Docker，以及客户端可访问的 UDP 查询端口。未部署翼龙时先参考 [Pterodactyl 官方文档](https://pterodactyl.io/)。
-2. 下载 Release 中的 `Philo-B2-v1.1.1-egg.json`，按 [部署指南](docs/部署指南.md) 核对 SHA-256。不要使用仓库中用于开发复验的 RC2 本地 Egg。
+2. 下载 Release 中的 `Philo-B2-v1.1.1-egg.json`，按 [部署指南](docs/部署指南.md) 核对 SHA-256。不要使用 `tools/candidates/` 中的开发候选 Egg。
 3. 管理后台「预设组」导入 Egg；核对 runtime 与 installer 均为 v1.1.1。创建服务器，配置主分配、资源与备份配额，不勾选「跳过安装脚本」。
 4. 安装日志出现 `B2_INSTALL_READY BUILD_ID=...` 后，进入「启动」设置服名、人数、四角色密码与配置模式。
 5. 「控制台」开机，等待 `B2_READY: HostOnline`，再由游戏客户端实际加入、核对角色与世界，创建首份备份。
