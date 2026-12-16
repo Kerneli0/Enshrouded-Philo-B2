@@ -12,6 +12,30 @@ The [repository copy of the stable Egg](Philo-B2-v1.1.1-egg.json) is byte-identi
 
 > The public tags preserve the tested RC2-F2 images. Their internal RC2 identity is intentional. The repository root exposes only the public Egg; development candidates are in `tools/candidates/` and historical test fixtures in `tests/fixtures/eggs/`. See [release scope](docs/v1.1.1-release.md).
 
+## Pterodactyl Panel 2.0 production deployment validation
+
+**2026-12-17 (UTC+8): Philo-B2 v1.1.1 passed end-to-end deployment and live gameplay acceptance testing on the stable Pterodactyl Panel v2.0.0 release.**
+
+Tested environment: Debian 13 (Linux amd64) / Docker Engine 29.10.2 / [Panel v2.0.0](https://github.com/pterodactyl/panel/releases/tag/v2.0.0) / Wings v1.13.6 / [Philo-B2 v1.1.1 stable Egg and both published images](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.1) / Steam public branch Build 27410843. The deployment used the published release artifacts and native Panel installation and management workflows, without modifying the B2 release source or images.
+
+| Validation item | Actual result and evidence |
+|---|---|
+| Egg import, instance creation and fresh installation | Passed; native Panel installation succeeded and the published runtime image started normally. |
+| Automatic updates and file validation | Passed; SteamCMD succeeded after retrying with fresh metadata, reporting `B2_INSTALL_OK BUILD_ID=27410843`. |
+| Startup and world loading | Passed; `B2_READY: HostOnline`, `Savegame deserialization`, and the game transitioned from `LoadEcsScene` to `Run`. |
+| Actual client connection and permissions | Passed; the maintainer confirmed entering the game world, all four role passwords (Admin / Friend / Guest / Visitor), and the Custom difficulty configuration. |
+| Graceful shutdown and process cleanup | Passed; `B2_NO_LIVE_RESIDUAL_PROCESSES`, `outcome=STOPPED_DRAINED`, `exit=0`, and the Panel returned to Offline. |
+| Subsequent startup and restart | Passed; startup and restart succeeded with automatic updates and validation disabled, and the world and custom settings loaded normally. |
+| Service recovery after host reboot | Passed; Panel, Wings, Docker and other essential services recovered, followed by successful game startup and actual client connection testing through the Panel-managed deployment. |
+
+**Evidence:** This post-release production deployment was validated by the maintainer using actual installation/startup logs, Panel status, game client tests and host reboot results. Only sanitized log markers are reproduced; raw logs, node addresses, domains, account details, credentials, instance identifiers and world saves are not published. See the [v1.1.1 release record](docs/v1.1.1-release.md) for artifact provenance and the earlier validation scope.
+
+**Live deployment screenshot (redacted):** The Panel v2.0.0 game console shows an idle server after approximately 25 minutes of uptime, including its resource usage. This is a single observation, not a full-capacity or sustained-load performance result.
+
+![Pterodactyl Panel 2.0 live deployment screenshot (redacted)](docs/assets/panel-2.0-deployment-redacted.webp)
+
+**Validation limits:** The update and validation test used the same Steam Build before and after, so it does not establish cross-version upgrade compatibility. Graceful shutdown still reported `SAVE_STATUS_UNSPECIFIED`; successful subsequent world loading does not independently verify every save operation. Known log messages, including the Benchmark component error, did not block this deployment, but their root cause and long-term effects remain unknown. Backup restoration, dedicated scheduled-task testing, sustained full-capacity loads, ARM64 and other Panel versions were not covered by this live deployment test. These results do not imply zero vulnerabilities or compatibility with every environment.
+
 ## Features
 
 | Feature | Description |
@@ -31,7 +55,7 @@ The [repository copy of the stable Egg](Philo-B2-v1.1.1-egg.json) is byte-identi
 4. After `B2_INSTALL_READY BUILD_ID=...`, configure the name, slots, role passwords and configuration mode under Startup. Start the server and wait for `B2_READY: HostOnline`.
 5. Connect using an actual game client, check role permissions and world persistence, then create a recoverable backup. Validate migration using an isolated copy before replacing an existing server.
 
-Start capacity planning at 3 vCPUs, 6144 MiB RAM and 30000 MiB instance disk; reserve additional physical disk for staging, images and backups. These are recommendations, not runtime gates. Historical Panel: Chinese-localized v1.15.3.0; current live test: Wings v1.13.6 and game build 27235125. ARM64, every Panel/Wings combination and sustained full 16-player loads have not been validated.
+Start capacity planning at 3 vCPUs, 6144 MiB RAM and 30000 MiB instance disk; reserve additional physical disk for staging, images and backups. These are recommendations, not runtime gates. Historical Panel: Chinese-localized v1.15.3.0; release-stage live test: Wings v1.13.6 and game build 27235125. See the Panel 2.0 production deployment validation above for the subsequent live test. ARM64, every Panel/Wings combination and sustained full 16-player loads have not been validated.
 
 ## Published images
 
