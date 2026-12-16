@@ -72,6 +72,8 @@ The 2026-12-10 UTC same-database scan reported 3 Critical and 115 High records p
 
 ## Documentation and support
 
+[Pterodactyl 2.0 Stable — Standard Deployment Guide (Chinese / English)](docs/Pterodactyl-2.0-Standard-Deployment-ZH-EN.md) — General native Panel and Wings installation, node setup and basic acceptance testing.
+
 [Deployment](docs/部署指南.md) · [Operations](OPERATIONS.md) · [Validation](VALIDATION.md) · [Security](SECURITY.md) · [SBOM](sbom/README.md) · [Dependencies/build](DEPENDENCIES.md) · [Changelog](CHANGELOG.md) · [Third-party notices](THIRD-PARTY.md)
 
 The detailed guides are currently in Simplified Chinese. For issues, include the Panel/Wings version, image identity, game build, CPU architecture, reproduction steps and sanitized logs. Never publish passwords, tokens, keys, private host addresses, full configuration or world files.

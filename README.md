@@ -110,6 +110,7 @@ Philo-B2 是面向《雾锁王国》（Enshrouded）专用服务器的独立社�
 | 文档 | 内容 |
 |---|---|
 | [部署指南](docs/部署指南.md) | 下载校验、导入 Egg、创建服务器、首次联机与验收 |
+| [Pterodactyl 2.0 正式版标准部署指南（中英双语）](docs/Pterodactyl-2.0-Standard-Deployment-ZH-EN.md) | 通用 Panel / Wings 原生安装、节点部署及基本验收 |
 | [维护手册](OPERATIONS.md) | 电源、配置、更新、备份恢复、计划、迁移与故障排查 |
 | [验证说明](VALIDATION.md) | A2/A3/A4 实测范围与限制 |
 | [安全说明](SECURITY.md) | 已知风险、报告漏洞 |
