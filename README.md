@@ -12,6 +12,26 @@ Philo-B2 是面向《雾锁王国》（Enshrouded）专用服务器的独立社�
 
 > 正式镜像沿用 RC2-F2 已验收制品；内部版本仍为 RC2。根目录仅提供正式 Egg；开发候选 Egg 位于 `tools/candidates/`，历史测试样本位于 `tests/fixtures/eggs/`，均不用于普通部署。发行范围见 [v1.1.1 发行记录](docs/v1.1.1-release.md)。
 
+## Pterodactyl Panel 2.0 正式部署验收
+
+**2026-12-17（北京时间）：Philo-B2 v1.1.1 已在 Pterodactyl Panel v2.0.0 正式版完成从全新部署到实际游戏运行的验收。**
+
+实测环境：Debian 13（Linux amd64）/ Docker Engine 29.10.2 / [Panel v2.0.0](https://github.com/pterodactyl/panel/releases/tag/v2.0.0) / Wings v1.13.6 / [Philo-B2 v1.1.1 正式 Egg 与双镜像](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.1) / Steam 公开分支 Build 27410843。使用正式发行制品及面板原生安装和管理流程，无需修改 B2 发行源码或镜像。
+
+| 验收项目 | 实际结果与证据 |
+|---|---|
+| Egg 导入、实例创建与全新安装 | 通过；面板原生安装成功，正式运行镜像正常启动 |
+| 自动更新与文件校验 | 通过；SteamCMD 刷新元数据重试后成功，`B2_INSTALL_OK BUILD_ID=27410843` |
+| 启动与世界加载 | 通过；`B2_READY: HostOnline`、`Savegame deserialization`，游戏从 `LoadEcsScene` 进入 `Run` |
+| 实际客户端联机及权限 | 通过；维护者确认实际进入游戏世界、Admin / Friend / Guest / Visitor 四组权限密码及 Custom 难度配置正常 |
+| 正常停止与进程清退 | 通过；`B2_NO_LIVE_RESIDUAL_PROCESSES`、`outcome=STOPPED_DRAINED`、`exit=0`，面板恢复 Offline |
+| 再次启动及重启 | 通过；关闭自动更新与校验后正常启动、重启，世界及自定义设置正常加载 |
+| 宿主机重启后的业务恢复 | 通过；Panel、Wings、Docker 等关键服务恢复正常，随后由面板完成游戏启动及实际联机验收 |
+
+**证据说明：** 本记录为正式版发布后的维护者生产环境实机验收，依据实际安装/启动日志、面板状态、游戏客户端测试和宿主机重启结果；表中仅摘录脱敏关键标记，不公开原始日志、节点地址、域名、账号、凭据、实例标识或存档。发行身份及此前验证范围见 [v1.1.1 发行记录](docs/v1.1.1-release.md)。
+
+**验收边界：** 本次更新与校验前后为同一 Steam Build，不代表跨版本升级已验证；正常停服日志仍报告 `SAVE_STATUS_UNSPECIFIED`，后续世界成功加载不等于每次存档写入均已独立验证。已知 Benchmark 组件错误等日志未阻断本次业务，根因及长期影响仍未知。备份恢复、计划任务专项、满员长期负载、ARM64 与其他面板版本未在本次实机验收中覆盖；不代表零漏洞或对所有环境的兼容性保证。
+
 ## 主要功能
 
 | 功能 | 说明 |
