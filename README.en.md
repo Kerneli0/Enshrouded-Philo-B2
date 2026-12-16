@@ -6,7 +6,7 @@
 
 Philo-B2 is an independent community Egg and container-image project for Enshrouded dedicated servers. It uses the native Pterodactyl installation and management workflow, SteamCMD to obtain the Windows dedicated server, and GE-Proton to run it. No private host coordinator, fixed instance identity or private license is required.
 
-[Release and downloads](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.1) · [Official Egg](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.1/Philo-B2-v1.1.1-egg.json) · [Deployment guide (Chinese)](docs/部署指南.md) · [Operations (Chinese)](OPERATIONS.md) · [SHA-256 checksums](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.1/SHA256SUMS)
+[Release and downloads](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.1) · [Official Egg](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.1/Philo-B2-v1.1.1-egg.json) · [Deployment guide (English)](docs/DEPLOYMENT.en.md) · [Operations (Chinese)](OPERATIONS.md) · [SHA-256 checksums](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.1/SHA256SUMS)
 
 The [repository copy of the stable Egg](Philo-B2-v1.1.1-egg.json) is byte-identical to the release asset. Prefer the release and verify SHA-256.
 
@@ -51,7 +51,7 @@ Tested environment: Debian 13 (Linux amd64) / Docker Engine 29.10.2 / [Panel v2.
 
 1. Prepare a working Linux x86_64 (amd64) node with Panel, Wings and Docker. See the [official Pterodactyl documentation](https://pterodactyl.io/) if needed.
 2. Download the official v1.1.1 Egg from Releases and check its SHA-256. Do not use local-test Eggs in `tools/candidates/` or the frozen source tree.
-3. Import the Egg into a Nest, confirm both v1.1.1 GHCR image references, and create a server with a client-reachable UDP query allocation. Leave **Skip Egg Install Script** unchecked.
+3. Import the Egg directly on Panel 2.0 (select a Nest on older Panel 1.x), confirm both v1.1.1 GHCR image references, and create a server with a client-reachable UDP query allocation. Leave **Skip Egg Install Script** unchecked.
 4. After `B2_INSTALL_READY BUILD_ID=...`, configure the name, slots, role passwords and configuration mode under Startup. Start the server and wait for `B2_READY: HostOnline`.
 5. Connect using an actual game client, check role permissions and world persistence, then create a recoverable backup. Validate migration using an isolated copy before replacing an existing server.
 
@@ -74,8 +74,8 @@ The 2026-12-10 UTC same-database scan reported 3 Critical and 115 High records p
 
 [Pterodactyl 2.0 Stable — Standard Deployment Guide (Chinese / English)](docs/Pterodactyl-2.0-Standard-Deployment-ZH-EN.md) — General native Panel and Wings installation, node setup and basic acceptance testing.
 
-[Deployment](docs/部署指南.md) · [Operations](OPERATIONS.md) · [Validation](VALIDATION.md) · [Security](SECURITY.md) · [SBOM](sbom/README.md) · [Dependencies/build](DEPENDENCIES.md) · [Changelog](CHANGELOG.md) · [Third-party notices](THIRD-PARTY.md)
+[Deployment (English)](docs/DEPLOYMENT.en.md) · [简体中文](docs/部署指南.md) · [Operations](OPERATIONS.md) · [Validation](VALIDATION.md) · [Security](SECURITY.md) · [SBOM](sbom/README.md) · [Dependencies/build](DEPENDENCIES.md) · [Changelog](CHANGELOG.md) · [Third-party notices](THIRD-PARTY.md)
 
-The detailed guides are currently in Simplified Chinese. For issues, include the Panel/Wings version, image identity, game build, CPU architecture, reproduction steps and sanitized logs. Never publish passwords, tokens, keys, private host addresses, full configuration or world files.
+The deployment guide is available in English and Simplified Chinese; other detailed manuals may be available only in Simplified Chinese. For issues, include the Panel/Wings version, image identity, game build, CPU architecture, reproduction steps and sanitized logs. Never publish passwords, tokens, keys, private host addresses, full configuration or world files.
 
 First-party source is [MIT](LICENSE); third-party components retain their own licenses. Game content is downloaded from Steam and is not redistributed by this project. This is not an official Enshrouded or Pterodactyl product.

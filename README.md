@@ -6,7 +6,7 @@
 
 Philo-B2 是面向《雾锁王国》（Enshrouded）专用服务器的独立社区 Egg 与双镜像项目。它保留翼龙面板原生安装、启停和维护方式，使用 GE-Proton 运行 Windows 专用服务器，并通过 SteamCMD 下载游戏；无需自行维护 Wine、SteamCMD 或专用宿主协调器。
 
-[正式发行与下载](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.1) · [正式 Egg](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.1/Philo-B2-v1.1.1-egg.json) · [部署指南](docs/部署指南.md) · [维护手册](OPERATIONS.md) · [校验清单](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.1/SHA256SUMS)
+[正式发行与下载](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/tag/v1.1.1) · [正式 Egg](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.1/Philo-B2-v1.1.1-egg.json) · [部署指南](docs/部署指南.md)（[English](docs/DEPLOYMENT.en.md)） · [维护手册](OPERATIONS.md) · [校验清单](https://github.com/Kerneli0/Enshrouded-Philo-B2/releases/download/v1.1.1/SHA256SUMS)
 
 正式 Egg 的[仓库镜像副本](Philo-B2-v1.1.1-egg.json)与 Release 字节一致；优先从正式发行页下载并核对 SHA-256。
 
@@ -65,7 +65,7 @@ Philo-B2 是面向《雾锁王国》（Enshrouded）专用服务器的独立社�
 
 1. 准备已正常工作的 Linux amd64 节点、Panel、Wings、Docker，以及客户端可访问的 UDP 查询端口。未部署翼龙时先参考 [Pterodactyl 官方文档](https://pterodactyl.io/)。
 2. 下载 Release 中的 `Philo-B2-v1.1.1-egg.json`，按 [部署指南](docs/部署指南.md) 核对 SHA-256。不要使用 `tools/candidates/` 中的开发候选 Egg。
-3. 管理后台「预设组」导入 Egg；核对 runtime 与 installer 均为 v1.1.1。创建服务器，配置主分配、资源与备份配额，不勾选「跳过安装脚本」。
+3. 管理后台导入 Egg（Panel 2.0 直接导入，旧版 1.x 选择预设组）；核对 runtime 与 installer 均为 v1.1.1。创建服务器，配置主分配、资源与备份配额，不勾选「跳过安装脚本」。
 4. 安装日志出现 `B2_INSTALL_READY BUILD_ID=...` 后，进入「启动」设置服名、人数、四角色密码与配置模式。
 5. 「控制台」开机，等待 `B2_READY: HostOnline`，再由游戏客户端实际加入、核对角色与世界，创建首份备份。
 
@@ -109,7 +109,7 @@ Philo-B2 是面向《雾锁王国》（Enshrouded）专用服务器的独立社�
 
 | 文档 | 内容 |
 |---|---|
-| [部署指南](docs/部署指南.md) | 下载校验、导入 Egg、创建服务器、首次联机与验收 |
+| [部署指南（中文）](docs/部署指南.md) · [English](docs/DEPLOYMENT.en.md) | 下载校验、导入 Egg、创建服务器、首次联机与验收 |
 | [Pterodactyl 2.0 正式版标准部署指南（中英双语）](docs/Pterodactyl-2.0-Standard-Deployment-ZH-EN.md) | 通用 Panel / Wings 原生安装、节点部署及基本验收 |
 | [维护手册](OPERATIONS.md) | 电源、配置、更新、备份恢复、计划、迁移与故障排查 |
 | [验证说明](VALIDATION.md) | A2/A3/A4 实测范围与限制 |
